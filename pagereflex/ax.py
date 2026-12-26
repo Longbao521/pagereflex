@@ -27,13 +27,14 @@ def until(probe, timeout=5):
 
 
 class AXPage:
-    def __init__(self, session: Session, origin: str):
+    def __init__(self, session: Session, origin: str, *, navigate=True):
         self.session = session
         self.origin = origin
         self.send("Accessibility.enable")
-        result = self.send("Page.navigate", url=origin + "/")
-        if result.get("errorText"):
-            raise Stop("navigation failed")
+        if navigate:
+            result = self.send("Page.navigate", url=origin + "/")
+            if result.get("errorText"):
+                raise Stop("navigation failed")
         self.wait_for("location.pathname === '/' && !location.search && !location.hash")
 
     def send(self, method, **params):

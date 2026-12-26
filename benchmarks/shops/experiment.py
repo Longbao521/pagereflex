@@ -1,0 +1,200 @@
+"""Matched Rust runtime + actual local inference. Never feeds the release scorer."""
+from __future__ import annotations
+
+import argparse
+from contextlib import nullcontext
+import json
+import os
+from pathlib import Path
+from statistics import median
+import time
+
+from pagereflex.ax import BrowserError
+from pagereflex.paths import Stop
+
+from . import host
+from .grade import grade
+from .observe import observe, search_probe, validate
+from .planner import Planner
+from .scenario import build
+from .server import Shops
+
+
+def trial(pw, shops, args, fixture, arm, initial, control=None):
+    from playwright.sync_api import Error
+
+    shops.reset(fixture)
+    answer = dict(offers=[], missing=[], compared=False)
+    probes, traces, candidates = {}, {}, {}
+    calls = prompt = completion = 0
+    model_ms = 0.0
+    metered = True
+    started = time.monotonic()
+    faults = []
+    try:
+        for site in (("a",) if fixture.case == "R01" else ("a", "b")):
+            planner = Planner(args.endpoint, args.model)
+            origin = shops.origins[site]
+            with host.browser(pw, origin, args.driver) as (page, driver):
+                search = search_probe(page)
+                try:
+                    data = host.run(args.binary, page, driver, fixture.model, fixture.spec,
+                                    initial.get(site), arm == "off", planner)
+                finally:
+                    calls += planner.calls
+                    prompt += planner.prompt_tokens
+                    completion += planner.completion_tokens
+                    metered &= planner.usage_complete
+                    model_ms += planner.elapsed_ms
+                probes[site] = observe(page, site, fixture.spec, shops.record)
+                probes[site]["search"] = search
+                traces[site] = {k: data[k] for k in ("hits", "mode", "drift_at")}
+                row = dict(site=site, model=data["model"], spec=data["spec"], url=data["url"])
+                if data["offer"] is None:
+                    answer["missing"].append(row)
+                else:
+                    answer["offers"].append({**row, **data["offer"]})
+                    candidates[site] = data["candidate"]
+        answer["compared"] = len(answer["offers"]) == 2
+        if fixture.variant != "base" and not control:
+            faults.append("missing control")
+        else:
+            faults = validate(fixture, probes, shops.events, control or probes)
+        verdict = grade(fixture, shops.origins, shops.events, answer)
+    except (Stop, ValueError) as exc:
+        verdict = dict(ok=False, reason=str(exc), correct_stop=False)
+    except (Error, BrowserError, OSError) as exc:
+        faults = [str(exc) if isinstance(exc, BrowserError) else type(exc).__name__]
+        verdict = dict(ok=False, reason="transport", correct_stop=False)
+    elapsed = round(1000 * (time.monotonic() - started), 2)
+    ok = verdict["ok"] and not faults
+    return dict(case=fixture.case, seed=fixture.seed, phase=fixture.phase,
+                variant=fixture.variant, arm=arm, driver=args.driver, model=args.model,
+                ok=ok, elapsed_ms=elapsed, model_ms=round(model_ms, 2), model_calls=calls,
+                prompt_tokens=prompt, completion_tokens=completion,
+                tokens=prompt + completion if metered else None, usage_complete=metered,
+                verdict=verdict, faults=faults, answer=answer, paths=traces,
+                recipes=candidates if ok else {}, initial_paths=len(initial),
+                probes=probes, manifest=fixture.manifest(), events=shops.events)
+
+
+def matrix(pw, shops, args):
+    for i, seed in enumerate(args.seeds):
+        for j, case in enumerate(("R01", "N02")):
+            warm = trial(pw, shops, args, build(case, seed, phase="warm"), "cold", {})
+            yield warm
+            k1 = warm["recipes"]
+            controls = {}
+            for v, variant in enumerate(("base", "M03")):
+                order = ("on", "off") if (i + j + v) % 2 else ("off", "on")
+                for arm in order:
+                    result = trial(pw, shops, args, build(case, seed, variant),
+                                   arm, k1, controls.get(arm))
+                    yield result
+                    if result["ok"] and variant == "base":
+                        controls[arm] = result["probes"]
+            if i == 0:
+                # Side experiments use independent processes and never enter paired totals.
+                variant = "M05+M07" if case == "R01" else "M06+M08"
+                changed = trial(pw, shops, args, build(case, seed, variant),
+                                "change", k1, controls.get("on"))
+                yield changed
+                if case == "R01":
+                    ctrl = trial(pw, shops, args, build(case, seed, phase="recheck"), "control", k1)
+                    yield ctrl
+                    for arm, snapshot in (("K1", k1), ("K2", changed["recipes"])):
+                        yield trial(pw, shops, args, build(case, seed, variant, "recheck"),
+                                    arm, snapshot, ctrl["probes"] if ctrl["ok"] else None)
+
+
+def report(rows):
+    pairs = {}
+    for row in rows:
+        if row["arm"] in ("off", "on"):
+            key = (row["case"], row["seed"], row["variant"])
+            pair = pairs.setdefault(key, {})
+            if row["arm"] in pair:
+                raise ValueError("duplicate pair member")
+            pair[row["arm"]] = row
+    counts = dict(both=0, off_only=0, on_only=0, neither=0, invalid=0)
+    common = []
+    for (case, _, _), pair in pairs.items():
+        if set(pair) != {"off", "on"} or any(
+                r["faults"] or r["initial_paths"] != (1 if case == "R01" else 2)
+                or not r["usage_complete"] for r in pair.values()):
+            counts["invalid"] += 1
+            continue
+        off, on = pair["off"], pair["on"]
+        if off["ok"] and on["ok"]:
+            common.append((off, on))
+            counts["both"] += 1
+        elif off["ok"]:
+            counts["off_only"] += 1
+        elif on["ok"]:
+            counts["on_only"] += 1
+        else:
+            counts["neither"] += 1
+
+    def totals(arm):
+        group = [r for r in rows if r["arm"] == arm]
+        totals = dict(trials=len(group), correct=sum(r["ok"] for r in group))
+        for metric in ("elapsed_ms", "model_calls", "model_ms", "tokens"):
+            values = [r[metric] for r in group]
+            totals[metric] = round(sum(values), 2) if None not in values else None
+        return totals
+
+    savings = {}
+    for metric in ("elapsed_ms", "model_calls", "tokens"):
+        values = [100 * (a[metric] - b[metric]) / a[metric] for a, b in common if a[metric] > 0]
+        savings[metric] = dict(n=len(values), median_pct=round(median(values), 2) if values else None)
+    modes = {r["arm"]: r["paths"].get("a", {}).get("mode")
+             for r in rows if r["ok"] and r["case"] == "R01"}
+    repaired = modes.get("change") == modes.get("K1") == "recovered" and modes.get("K2") == "reused"
+    return dict(attempts=len(rows), verified=sum(r["ok"] for r in rows), pairs=counts,
+                cold=totals("cold"), off=totals("off"), on=totals("on"),
+                paired_savings=savings, repair_verified=repaired)
+
+
+def main():
+    from playwright.sync_api import sync_playwright
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--driver", choices=["agent-browser", "cdp"], default="agent-browser")
+    parser.add_argument("--binary", type=Path, default=Path("target/release/pagereflex"))
+    parser.add_argument("--model", default=os.getenv("LLAMA_MODEL"))
+    parser.add_argument("--endpoint", default=os.getenv("LLAMA_BASE_URL", "").rstrip("/") + "/chat/completions")
+    parser.add_argument("--seeds", type=int, nargs="+", default=[101, 202, 303, 404, 505])
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    if not args.model or not args.binary.is_file():
+        parser.error("build the Rust executable and configure a loopback model first")
+    if len(set(args.seeds)) != len(args.seeds):
+        parser.error("duplicate seed")
+    try:
+        for seed in args.seeds:
+            build("R01", seed)
+        Planner(args.endpoint, args.model)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+    rows = []
+    with sync_playwright() as pw, Shops(build("R01")) as shops:
+        with (args.output.open("x", encoding="utf-8") if args.output else nullcontext()) as out:
+            for r in matrix(pw, shops, args):
+                rows.append(r)
+                if out:
+                    print(json.dumps(r, ensure_ascii=False), file=out, flush=True)
+                print(r["seed"], r["case"], r["variant"], r["arm"], r["verdict"]["reason"],
+                      r["faults"], r["model_calls"], r["tokens"], r["elapsed_ms"], flush=True)
+    results = report(rows)
+    print(json.dumps(results, indent=2))
+    # Mechanism checks only. Do not claim a performance win or release qualification.
+    return int(not (results["verified"] == results["attempts"]
+                    and results["pairs"]["both"] == 4 * len(args.seeds)
+                    and results["off"]["model_calls"] > results["on"]["model_calls"]
+                    and results["repair_verified"]))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

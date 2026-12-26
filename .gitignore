@@ -16,3 +16,5 @@ storage-state*.json
 artifacts/
 reports/
 .DS_Store
+
+/target/

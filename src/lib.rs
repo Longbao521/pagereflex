@@ -1,0 +1,280 @@
+//! A transport-neutral, read-only semantic path pilot. The host owns browser and
+//! model access. Neither endpoint nor credentials are part of an action recipe.
+use serde::{Deserialize, Serialize};
+
+pub type Result<T> = std::result::Result<T, &'static str>;
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Scope {
+    workspace: String,
+    identity: String,
+    origin: String,
+    capability: String,
+}
+
+/// Steps are deliberately closed. They cannot carry a product, observation,
+/// executable script, old AX ref, or a URL supplied by the model.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Step {
+    FillModel,
+    Search,
+    OpenModel,
+    ChooseSpec,
+    SwitchVersion,
+    ChooseCapacity,
+    SelectSpec,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Recipe {
+    scope: Scope,
+    steps: Vec<Step>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Job {
+    scope: Scope,
+    model: String,
+    spec: String,
+    prior: Option<Recipe>,
+    #[serde(default)]
+    disable_reuse: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Control {
+    #[serde(rename = "ref")]
+    id: String,
+    role: String,
+    name: String,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct Quote {
+    price: u64,
+    sku: String,
+    version: String,
+    spec: String,
+}
+
+/// Only visible information about the current detail view.
+#[derive(Debug, Deserialize)]
+pub struct View {
+    pub url: String,
+    pub model: String,
+    pub options: Option<Vec<String>>,
+    pub selected: Vec<String>,
+    pub quote: Option<Quote>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Outcome {
+    pub url: String,
+    pub model: String,
+    pub spec: String,
+    pub offer: Option<Quote>,
+    pub mode: &'static str,
+    pub hits: usize,
+    pub drift_at: Option<usize>,
+    pub candidate: Option<Recipe>,
+}
+
+pub trait Host {
+    fn controls(&mut self) -> Result<Vec<Control>>;
+    fn act(&mut self, id: &str, step: Step, text: Option<&str>) -> Result<()>;
+    fn view(&mut self) -> Result<View>;
+    fn choose(&mut self, goal: &str, choices: &[&str]) -> Result<usize>;
+}
+
+impl Step {
+    fn locator<'a>(&self, job: &'a Job) -> (&'static str, &'a str) {
+        use Step::*;
+        match self {
+            FillModel => ("searchbox", "搜索商品"),
+            Search => ("button", "搜索"),
+            OpenModel => ("link", &job.model),
+            ChooseSpec => ("button", "选择规格"),
+            SwitchVersion => ("button", "切换版本"),
+            ChooseCapacity => ("button", "选择容量"),
+            SelectSpec => ("button", &job.spec),
+        }
+    }
+}
+
+fn unique<'a>(nodes: &'a [Control], target: (&str, &str)) -> Result<&'a str> {
+    let mut hits = nodes
+        .iter()
+        .filter(|n| n.role == target.0 && n.name == target.1);
+    let first = hits.next().ok_or("missing control")?;
+    if hits.next().is_some() {
+        return Err("ambiguous control");
+    }
+    Ok(&first.id)
+}
+
+fn picker(host: &mut impl Host, nodes: &[Control]) -> Result<Step> {
+    let names: Vec<_> = nodes
+        .iter()
+        .filter(|n| n.role == "button" && !n.name.is_empty())
+        .map(|n| n.name.as_str())
+        .collect();
+    // Even a bad model choice can never cause arbitrary navigation or a write.
+    let label = match names.as_slice() {
+        [] => return Err("no picker candidates"),
+        [one] => *one,
+        _ => {
+            let index = host.choose("切换当前商品的规格或版本", &names)?;
+            *names.get(index).ok_or("invalid choice")?
+        }
+    };
+    match label {
+        "选择规格" => Ok(Step::ChooseSpec),
+        "切换版本" => Ok(Step::SwitchVersion),
+        _ => Err("choice outside read-only policy"),
+    }
+}
+
+struct Walk<'a> {
+    job: &'a Job,
+    prior: Option<&'a [Step]>,
+    steps: Vec<Step>,
+    drift: Option<usize>,
+    hits: usize,
+}
+
+impl Walk<'_> {
+    /// Match the current object's controls anew. Never retry a dispatched action.
+    fn perform(&mut self, host: &mut impl Host, permitted: &[Step]) -> Result<()> {
+        let nodes = host.controls()?;
+        let cached = self
+            .prior
+            .and_then(|p| p.get(self.steps.len()))
+            .filter(|s| permitted.contains(s))
+            .filter(|s| unique(&nodes, s.locator(self.job)).is_ok());
+        let step = if let Some(step) = cached {
+            self.hits += 1;
+            *step
+        } else {
+            if self.prior.take().is_some() {
+                self.drift = Some(self.steps.len());
+            }
+            match permitted {
+                [single] => *single,
+                _ => picker(host, &nodes)?,
+            }
+        };
+        let id = unique(&nodes, step.locator(self.job))?;
+        let text = (step == Step::FillModel).then_some(self.job.model.as_str());
+        host.act(id, step, text)?;
+        self.steps.push(step);
+        Ok(())
+    }
+}
+
+impl Job {
+    fn check(&self, view: &View, expected_url: Option<&str>) -> Result<()> {
+        let local = view
+            .url
+            .strip_prefix(&self.scope.origin)
+            .is_some_and(|rest| rest.starts_with('/'));
+        if view.model != self.model || !local || expected_url.is_some_and(|u| view.url != u) {
+            return Err("unexpected product or origin");
+        }
+        Ok(())
+    }
+}
+
+/// The host can persist a returned candidate only after independently validating
+/// the current observation. A correct stock-out never promotes a partial path.
+pub fn lookup(job: Job, host: &mut impl Host) -> Result<Outcome> {
+    use Step::*;
+    if job.scope.workspace.is_empty()
+        || job.scope.identity.is_empty()
+        || job.scope.capability != "public-quote"
+        || job.model.trim().is_empty()
+        || job.spec.trim().is_empty()
+        || job.scope.origin.is_empty()
+    {
+        return Err("invalid scope or target");
+    }
+    let prior = job
+        .prior
+        .as_ref()
+        .filter(|p| !job.disable_reuse && p.scope == job.scope)
+        .map(|p| p.steps.as_slice());
+    let mut walk = Walk {
+        job: &job,
+        prior,
+        steps: vec![],
+        hits: 0,
+        drift: None,
+    };
+    for step in [FillModel, Search, OpenModel] {
+        walk.perform(host, &[step])?;
+    }
+    let detail = host.view()?;
+    job.check(&detail, None)?;
+    let url = detail.url;
+    walk.perform(host, &[ChooseSpec, SwitchVersion])?;
+    let mut view = host.view()?;
+    job.check(&view, Some(&url))?;
+    if view.options.is_none() {
+        walk.perform(host, &[ChooseCapacity])?;
+        view = host.view()?;
+        job.check(&view, Some(&url))?;
+    }
+    let options = view.options.ok_or("hidden options")?;
+    if options.is_empty()
+        || options
+            .iter()
+            .enumerate()
+            .any(|(i, x)| x.is_empty() || options[..i].contains(x))
+    {
+        return Err("missing or ambiguous options");
+    }
+    let offer = if options.contains(&job.spec) {
+        walk.perform(host, &[SelectSpec])?;
+        let final_view = host.view()?;
+        job.check(&final_view, Some(&url))?;
+        let q = final_view.quote.ok_or("quote not ready")?;
+        if final_view.selected != [job.spec.as_str()]
+            || q.spec != job.spec
+            || q.price == 0
+            || q.sku.is_empty()
+            || q.version.is_empty()
+            || !final_view.options.is_some_and(|o| o == options)
+        {
+            return Err("unverified quote");
+        }
+        Some(q)
+    } else {
+        None
+    };
+    let mode = if offer.is_none() {
+        "stopped"
+    } else if walk.drift.is_some() {
+        "recovered"
+    } else if walk.hits > 0 {
+        "reused"
+    } else {
+        "explored"
+    };
+    let candidate = offer.as_ref().map(|_| Recipe {
+        scope: job.scope.clone(),
+        steps: walk.steps,
+    });
+    Ok(Outcome {
+        url,
+        model: job.model.clone(),
+        spec: job.spec.clone(),
+        offer,
+        mode,
+        hits: walk.hits,
+        drift_at: walk.drift,
+        candidate,
+    })
+}
