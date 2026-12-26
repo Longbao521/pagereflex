@@ -18,8 +18,9 @@ PageReflex 提供可用能力、来源条件、结构化定位、会话管理和
 |---|---|
 | [产品边界与十条原则](docs/principles.md) | 已确认 |
 | [登录、接管与人工确认](docs/auth.md) | 方向已确认，组件验收待评审 |
-| [MVP 范围和里程碑](docs/mvp.md) | 已确认 B 方案（核心完整版），量化门槛和里程碑待评审 |
-| [Benchmark 与判分协议](benchmarks/README.md) | 待评审 |
+| [MVP 范围和里程碑](docs/mvp.md) | 已确认 B 方案（核心完整版）与核心门槛，里程碑待评审 |
+| [Benchmark 与判分协议](benchmarks/README.md) | 已确认 B+C+B。均衡目标、分项过线与整批成本检查、学习成本强制报告 |
+| [测试环境设计](docs/benchmark-environment.md) | 待评审。受控站点、页面变化、经验隔离与真实网站 |
 | [24 个合成场景](benchmarks/cases.json) | 用例定义，包含评测答案，禁止发送给被测模型 |
 | [人工确认示例](examples/confirm.html) | 本地浏览器打开，离线模拟，自定义 A2UI 1.0 组件子集 |
 
@@ -33,7 +34,7 @@ python3 -m unittest discover -s tests -v
 python3 -m benchmarks.score plan > plan.jsonl
 ```
 
-The plan contains case IDs, seeds and experimental arms. It does not run a browser. Score a complete externally measured run with `python3 -m benchmarks.score score results.jsonl`. Keep private traces, browser profiles, cookies and approval records out of this repository.
+The plan contains case IDs, seeds and experimental arms. It does not run a browser. Run `python3 -m benchmarks.score score results.jsonl` for core checks only. Use `python3 -m benchmarks.score report results.jsonl --learning learning.jsonl` for a report including learning costs. Keep private traces, browser profiles, cookies and approval records out of this repository.
 
 ## Contributing / 参与项目
 

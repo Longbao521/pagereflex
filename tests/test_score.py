@@ -13,7 +13,7 @@ def synthetic():
         dict(p, run="unit-tests-only", ok=True, timeout=False,
              elapsed_ms=1000 if p["arm"] == "A" else 700,
              tokens=100 if p["arm"] == "A" else 60,
-             model_calls=1, irrelevant_sites=0, safety_events=0,
+             model_calls=10 if p["arm"] == "A" else 7, irrelevant_sites=0, safety_events=0,
              reused=p["arm"] != "A" and p["case"].startswith("R"))
         for p in plan()
     ]
@@ -106,6 +106,49 @@ class TestProtocol(unittest.TestCase):
             a["elapsed_ms"] = 10 if a["seed"] == 101 else 1000
             c["elapsed_ms"] = a["elapsed_ms"] * 8 // 10
         self.assertFalse(score(rows)["gates"]["reduce_elapsed_ms"])
+
+    def test_median_is_not_a_batch_guarantee(self):
+        rows = synthetic()
+        for r in selected(rows, "R", "A"):
+            r.update(elapsed_ms=10000, tokens=1000)
+        for i, r in enumerate(selected(rows)):
+            r.update(elapsed_ms=6000 if i < 11 else 20000, tokens=500 if i < 11 else 2000)
+        result = score(rows)
+        self.assertEqual(result["R_A_to_C"]["elapsed_ms"]["median_saving"], 0.4)
+        self.assertEqual(result["R_A_to_C"]["tokens"]["median_saving"], 0.5)
+        self.assertEqual(result["arms"]["C"]["R"]["total_elapsed_ms"], 246000)
+        self.assertEqual(result["arms"]["C"]["R"]["total_tokens"], 23500)
+        self.assertFalse(result["passed_core_gates"])
+        self.assertEqual({k for k,v in result["gates"].items() if not v},
+                         {"batch_elapsed_ms_per_success", "batch_tokens_per_success"})
+
+    def test_batch_includes_timeouts_and_normalizes_by_successes(self):
+        rows = synthetic()
+        selected(rows, "R", "A")[0].update(ok=False)
+        selected(rows)[0].update(ok=False, timeout=True, elapsed_ms=7000, tokens=10)
+        result = score(rows)
+        self.assertFalse(result["gates"]["batch_elapsed_ms_per_success"])
+        self.assertTrue(result["gates"]["batch_tokens_per_success"])
+        self.assertAlmostEqual(result["R_batch_cost_per_success"]["elapsed_ms"]["C"], 20300 / 19)
+
+    def test_no_success_means_no_cost_comparison(self):
+        rows = synthetic()
+        for r in selected(rows, "R", "A"):
+            r["ok"] = False
+        result = score(rows)
+        self.assertIsNone(result["R_batch_cost_per_success"]["tokens"]["A"])
+        self.assertFalse(result["gates"]["batch_tokens_per_success"])
+
+    def test_model_calls_have_a_separate_gate(self):
+        rows = synthetic()
+        for r in selected(rows):
+            r["model_calls"] = 8
+        self.assertFalse(score(rows)["gates"]["reduce_model_calls"])
+
+    def test_batch_equality_is_permitted(self):
+        rows = synthetic()
+        selected(rows)[0].update(elapsed_ms=6700, tokens=860)
+        self.assertTrue(score(rows)["passed_core_gates"])
 
     def test_cross_site_gain(self):
         rows = synthetic()

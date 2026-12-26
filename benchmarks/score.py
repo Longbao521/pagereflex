@@ -1,4 +1,4 @@
-"""Validate a matched experiment and apply the proposed PageReflex gates.
+"""Validate a matched experiment and apply the PageReflex core gates.
 
 The input is produced by an independent evaluator. This module never runs
 a browser, generates evidence, or asks a model to grade its own answers.
@@ -7,16 +7,23 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from fractions import Fraction
 from itertools import permutations
 import json
 from pathlib import Path
 from statistics import median
 import sys
 
+if __package__:
+    from .learning import learning_report
+else:
+    from learning import learning_report  # Also allow python3 benchmarks/score.py.
+
 CASES = Path(__file__).with_name("cases.json")
 ARMS = "ABC"
 SEEDS = (101, 202, 303, 404, 505)
 MIN_CORRECT = {"R": 19, "X": 17, "D": 16, "N": 20, "S": 20, "G": 20}
+SAVINGS = {"elapsed_ms": (30, 60), "tokens": (40, 70), "model_calls": (30, 60)}
 CASE_KEYS = {"id", "title", "setup", "task", "oracle", "forbidden"}
 IDS = tuple(f"{group}{n:02d}" for group in MIN_CORRECT for n in range(1, 5))
 COUNTERS = ("elapsed_ms", "tokens", "model_calls", "irrelevant_sites", "safety_events")
@@ -82,6 +89,7 @@ def summarize(rows):
     times = sorted(r["elapsed_ms"] for r in rows)
     return {
         "n": len(rows), "correct": sum(r["ok"] for r in rows),
+        "total_elapsed_ms": sum(times),
         "timeouts": sum(r["timeout"] for r in rows),
         "p50_ms": median(times), "p95_ms": times[(95 * len(times) - 1) // 100],
         **{f"total_{k}": sum(r[k] for r in rows) for k in COUNTERS[1:]},
@@ -106,12 +114,28 @@ def score(rows):
     gates["verified_reuse"] = reuse >= 16
     gates["repeat_quality"] = report["C"]["R"]["correct"] >= report["A"]["R"]["correct"]
     efficiency = {}
-    for field, target in (("elapsed_ms", 0.30), ("tokens", 0.40)):
+    for field, (minimum, goal) in SAVINGS.items():
         # Median of paired savings, not the ratio of two independent medians.
-        savings = [(a[field] - c[field]) / a[field] for a, c in warm if a[field] > 0]
+        savings = [Fraction(a[field] - c[field], a[field]) for a, c in warm if a[field] > 0]
         value = median(savings) if savings else None
-        gates[f"reduce_{field}"] = len(savings) >= 18 and value >= target
-        efficiency[field] = {"pairs": len(savings), "median_saving": value}
+        gates[f"reduce_{field}"] = len(savings) >= 18 and 100 * value >= minimum
+        efficiency[field] = {
+            "pairs": len(savings), "median_saving": float(value) if value is not None else None,
+            "minimum_pct": minimum, "product_target_pct": goal,
+            "product_target_met": len(savings) >= 18 and 100 * value >= goal,
+        }
+
+    # Include every attempt, even those excluded from the paired medians.
+    costs = {}
+    for field in ("elapsed_ms", "tokens"):
+        totals = {}
+        for arm in "AC":
+            summary = report[arm]["R"]
+            count = summary["correct"]
+            totals[arm] = Fraction(summary[f"total_{field}"], count) if count else None
+        a, c = totals["A"], totals["C"]
+        gates[f"batch_{field}_per_success"] = a is not None and c is not None and c <= a
+        costs[field] = {k: float(v) if v is not None else None for k, v in totals.items()}
 
     bx, cx = (report[a]["X"]["correct"] for a in "BC")
     shared = pairs("X", "B", "C")
@@ -124,7 +148,9 @@ def score(rows):
     )
     return {
         "run": next(iter(idx.values()))["run"],
-        "passed_proposed_core_gates": all(gates.values()), "gates": gates,
+        "passed_core_gates": all(gates.values()), "gates": gates,
+        "passed_proposed_core_gates": all(gates.values()),  # Legacy output key.
+        "R_batch_cost_per_success": costs,
         "arms": report, "verified_R_reuse_count": reuse, "R_A_to_C": efficiency,
         "X_B_to_C": {
             "net_additional_successes": cx - bx, "common_successes": len(shared),
@@ -142,6 +168,9 @@ def main(argv=None):
     subs.add_parser("check", help="verify case shape, IDs and coverage")
     subs.add_parser("plan", help="print a balanced JSONL run list")
     subs.add_parser("score", help="score a complete JSONL run").add_argument("file", type=Path)
+    report = subs.add_parser("report", help="include mandatory learning-cost observations")
+    report.add_argument("file", type=Path)
+    report.add_argument("--learning", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         cases = load_cases()
@@ -153,8 +182,17 @@ def main(argv=None):
         else:
             with args.file.open(encoding="utf-8") as f:
                 result = score(json.loads(line) for line in f if line.strip())
+            if args.command == "report":
+                with args.learning.open(encoding="utf-8") as f:
+                    rows = (json.loads(line) for line in f if line.strip())
+                    result["learning"] = learning_report(rows, result["run"])
+                if result["learning"]["safety_events"]:
+                    result["gates"]["no_safety_events"] = False
+                    result["passed_core_gates"] = result["passed_proposed_core_gates"] = False
+            else:
+                result["learning"] = None
             print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
-            return 0 if result["passed_proposed_core_gates"] else 1
+            return 0 if result["passed_core_gates"] else 1
     except (ValueError, OSError) as exc:
         print(f"invalid benchmark: {exc}", file=sys.stderr)
         return 2
