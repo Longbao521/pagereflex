@@ -279,3 +279,268 @@ fn absent_permitted_actions_do_not_prompt_the_model() {
     assert!(shop.run().is_err());
     assert_eq!((shop.actions.len(), shop.calls), (3, 0));
 }
+
+mod persistent {
+    use super::*;
+    use pagereflex::memory::{Policy, Store};
+    use pagereflex::Scope;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::{fs, path::PathBuf};
+
+    struct Db(PathBuf);
+    impl Db {
+        fn new() -> Self {
+            static SERIAL: AtomicUsize = AtomicUsize::new(0);
+            let dir = std::env::temp_dir().join(format!(
+                "pr-test-{}-{}",
+                std::process::id(),
+                SERIAL.fetch_add(1, Ordering::Relaxed)
+            ));
+            fs::create_dir(&dir).unwrap();
+            Self(dir.join("pilot.sqlite"))
+        }
+        fn open(&self) -> Store {
+            Store::open(&self.0).unwrap()
+        }
+        fn manage(&self, command: &str, shop: &Shop) -> Value {
+            let scope: Scope = serde_json::from_value(shop.job["scope"].clone()).unwrap();
+            self.open().manage(command, &scope).unwrap()
+        }
+        fn visit(&self, shop: &mut Shop, policy: Policy, valid: bool) -> Result<&'static str> {
+            let mut store = self.open();
+            let job = serde_json::from_value(shop.job.clone()).unwrap();
+            store.run(job, shop, policy, |_| Ok(valid))?;
+            Ok(store.route)
+        }
+    }
+    impl Drop for Db {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(self.0.parent().unwrap());
+        }
+    }
+
+    fn shop(model: &str, picker: &'static str, ambiguous: bool) -> Shop {
+        let mut s = Shop::new(model, Value::Null);
+        s.job["selection"] = json!("auto");
+        s.picker = picker;
+        if ambiguous {
+            s.detail["expanders"] = json!(["查看配送", picker]);
+            s.choice = 2;
+        }
+        s
+    }
+
+    fn train(db: &Db) {
+        for (model, picker) in [("R1", "选择规格"), ("R2", "切换规格"), ("R3", "调整规格")]
+        {
+            let mut s = shop(model, picker, false);
+            assert_eq!(db.visit(&mut s, Policy::Exact, true), Ok("structure"));
+        }
+    }
+
+    #[test]
+    fn independent_holdout_replay_and_quarantine() {
+        let db = Db::new();
+        train(&db);
+        let mut fresh = shop("R4", "更换规格", true);
+        let compiled = db.manage("dream", &fresh);
+        assert_eq!(
+            compiled["book"]["generalization"]["rule"]["pattern"],
+            "规格"
+        );
+        assert_eq!(db.manage("dream", &fresh)["changed"], false);
+        assert_eq!(db.visit(&mut fresh, Policy::Dream, true), Ok("dream"));
+        assert_eq!(fresh.calls, 0);
+        // A dream-assisted success cannot count as another independent holdout.
+        assert_eq!(
+            db.manage("dream", &fresh)["book"]["generalization"]["rule"]["held_out"],
+            1
+        );
+        let mut newer = shop("R5", "更换规格", true);
+        assert_eq!(db.visit(&mut newer, Policy::Exact, true), Ok("exact"));
+        assert_eq!(newer.calls, 0);
+        let mut wrong = shop("R6", "修改规格", true);
+        let before = db.manage("inspect", &wrong);
+        assert_eq!(
+            db.visit(&mut wrong, Policy::Dream, false),
+            Err("host rejected evidence")
+        );
+        let after = db.manage("dream", &wrong);
+        assert_eq!(after["status"], "quarantined");
+        assert_eq!(after["book"]["versions"], before["versions"]);
+        assert_eq!(after["book"]["traces"], before["traces"]);
+        let mut next = shop("R7", "改选规格", true);
+        assert_eq!(db.visit(&mut next, Policy::Dream, true), Ok("model"));
+        assert_eq!(next.calls, 1);
+    }
+
+    #[test]
+    fn unverified_or_partial_outcomes_do_not_write() {
+        let db = Db::new();
+        let mut first = shop("R1", "选择规格", false);
+        assert!(db.visit(&mut first, Policy::Exact, false).is_err());
+        let mut second = shop("R2", "选择规格", false);
+        second.detail["options"] = json!(["128 GB"]);
+        db.visit(&mut second, Policy::Exact, true).unwrap();
+        assert_eq!(db.manage("inspect", &first)["traces"], 0);
+        for policy in [Policy::Off, Policy::Lexical] {
+            db.visit(&mut shop("R3", "选择规格", true), policy, true)
+                .unwrap();
+        }
+        assert_eq!(db.manage("catalog", &first)["sites"], json!([]));
+        assert_eq!(db.manage("inspect", &first)["versions"], json!([]));
+    }
+
+    #[test]
+    fn version_drift_confidence_and_retirement() {
+        let db = Db::new();
+        for m in ["R1", "R2"] {
+            db.visit(&mut shop(m, "选择规格", false), Policy::Exact, true)
+                .unwrap();
+        }
+        let mut changed = shop("R3", "选择规格", false);
+        changed.extra = true;
+        db.visit(&mut changed, Policy::Exact, true).unwrap();
+        let before = db.manage("inspect", &changed);
+        assert_eq!(before["versions"][0]["status"], "superseded");
+        assert_eq!(before["versions"][0]["verified"], 2);
+        assert_eq!(before["versions"][0]["confidence"], 0.75);
+        assert_eq!(before["versions"][1]["steps"][4], "choose_capacity");
+        let mut bad = shop("R4", "选择规格", true);
+        bad.detail["quote"]["price"] = json!(0);
+        assert_eq!(
+            db.visit(&mut bad, Policy::Exact, true),
+            Err("unverified quote")
+        );
+        let after = db.manage("inspect", &bad);
+        assert_eq!(after["versions"][1]["status"], "quarantined");
+        assert_eq!(after["versions"][1]["confidence"], 0.5);
+        assert_eq!(db.manage("catalog", &bad)["sites"], json!([]));
+        let mut next = shop("R5", "选择规格", true);
+        assert_eq!(db.visit(&mut next, Policy::Exact, true), Ok("model"));
+        assert_eq!(db.manage("inspect", &bad)["versions"][2]["id"], 3);
+    }
+
+    #[test]
+    fn identity_bound_catalog_and_local_controls() {
+        let db = Db::new();
+        let mut a = shop("private-product-one", "选择规格", false);
+        db.visit(&mut a, Policy::Exact, true).unwrap();
+        for key in ["workspace", "identity"] {
+            let mut other = shop("R2", "选择规格", true);
+            other.job["scope"][key] = json!("different");
+            assert_eq!(db.manage("catalog", &other)["sites"], json!([]));
+            assert_eq!(db.visit(&mut other, Policy::Exact, true), Ok("model"));
+        }
+        let mut b = shop("R2", "选择规格", true);
+        b.job["scope"]["origin"] = json!("https://shop-b.test");
+        b.detail["url"] = json!("https://shop-b.test/product/R2");
+        assert_eq!(db.visit(&mut b, Policy::Exact, true), Ok("model"));
+        let catalog = db.manage("catalog", &a);
+        assert_eq!(catalog["sites"].as_array().unwrap().len(), 2);
+        assert_eq!(catalog["relations"][0]["type"], "alternative_sources");
+        db.manage("disable", &a);
+        assert_eq!(db.manage("catalog", &b)["relations"], json!([]));
+        assert_eq!(
+            db.visit(&mut shop("R2", "选择规格", true), Policy::Dream, true),
+            Ok("model")
+        );
+        assert_eq!(db.manage("inspect", &a)["traces"], 1);
+        db.manage("enable", &a);
+        assert_eq!(
+            db.visit(&mut shop("R3", "选择规格", true), Policy::Exact, true),
+            Ok("exact")
+        );
+        let bytes = fs::read(&db.0).unwrap();
+        for token in [
+            "private-product-one",
+            "ax-private",
+            "256 GB",
+            "/product/",
+            "fresh",
+        ] {
+            assert!(!String::from_utf8_lossy(&bytes).contains(token));
+        }
+        db.manage("forget", &a);
+        assert_eq!(db.manage("inspect", &a)["traces"], 0);
+        assert_eq!(db.manage("inspect", &b)["traces"], 1);
+    }
+
+    #[test]
+    fn stale_writer_cannot_resurrect_a_deleted_path() {
+        let db = Db::new();
+        let mut fresh = shop("R1", "选择规格", false);
+        db.visit(&mut fresh, Policy::Exact, true).unwrap();
+        let mut active = shop("R2", "选择规格", false);
+        let job = serde_json::from_value(active.job.clone()).unwrap();
+        let attempted = db.open().run(job, &mut active, Policy::Exact, |_| {
+            db.manage("forget", &fresh);
+            Ok(true)
+        });
+        assert_eq!(
+            attempted.unwrap_err(),
+            "memory changed, stale write discarded"
+        );
+        assert_eq!(db.manage("inspect", &fresh)["traces"], 0);
+    }
+
+    #[test]
+    fn reject_unsafe_scopes_and_external_recipes_before_browser_access() {
+        let db = Db::new();
+        for origin in [
+            "https://me:password@shop.test",
+            "https://shop.test/?secret",
+            "https://bad.test:0",
+        ] {
+            let mut s = shop("R1", "选择规格", false);
+            s.job["scope"]["origin"] = json!(origin);
+            assert!(db.visit(&mut s, Policy::Exact, true).is_err());
+            assert!(s.actions.is_empty());
+        }
+        let mut injected = shop("R1", "选择规格", true);
+        injected.job["prior"] = warm();
+        assert!(db.visit(&mut injected, Policy::Exact, true).is_err());
+        assert!(injected.actions.is_empty());
+    }
+
+    #[test]
+    fn negative_observations_require_verification_even_with_a_prior() {
+        let db = Db::new();
+        train(&db);
+        let mut unavailable = shop("R4", "选择规格", true);
+        unavailable.detail["options"] = json!(["128 GB"]);
+        assert_eq!(
+            db.visit(&mut unavailable, Policy::Exact, false),
+            Err("host rejected evidence")
+        );
+        assert_eq!(
+            db.manage("inspect", &unavailable)["versions"][0]["status"],
+            "quarantined"
+        );
+    }
+
+    #[test]
+    fn missing_ax_label_does_not_count_as_a_rule_hit() {
+        let db = Db::new();
+        train(&db);
+        let mut alternative = shop("R4", "切换版本", true);
+        db.manage("dream", &alternative);
+        // The visible panel still reports the old alias but the AX action list has changed.
+        alternative.detail["expanders"] = json!(["查看规格", "切换版本"]);
+        assert_eq!(db.visit(&mut alternative, Policy::Dream, true), Ok("model"));
+        let after = db.manage("inspect", &alternative);
+        assert_eq!(after["generalization"]["status"], "quarantined");
+        assert_eq!(after["generalization"]["hits"], 0);
+    }
+
+    #[test]
+    fn two_matching_endings_force_fallback_and_retire_the_generalization() {
+        let db = Db::new();
+        train(&db);
+        let mut ambiguous = shop("R4", "更换规格", true);
+        db.manage("dream", &ambiguous);
+        ambiguous.detail["expanders"] = json!(["配送规格", "更换规格"]);
+        assert_eq!(db.visit(&mut ambiguous, Policy::Dream, true), Ok("model"));
+        assert_eq!(db.manage("dream", &ambiguous)["status"], "quarantined");
+    }
+}

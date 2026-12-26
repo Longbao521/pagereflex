@@ -18,3 +18,8 @@ reports/
 .DS_Store
 
 /target/
+
+# Private browser experience and SQLite sidecars
+*.sqlite*
+*.db
+*.db-*

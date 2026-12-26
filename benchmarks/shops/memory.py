@@ -1,0 +1,47 @@
+"""Local reference host. A batch boundary lets the host run offline work after browsing."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import subprocess
+import time
+
+
+def manage(binary: Path, db: Path, command: str, scope: dict) -> dict:
+    proc = subprocess.run([str(binary), "memory", command, str(db)],
+                          input=json.dumps(scope), encoding="utf-8", env={},
+                          capture_output=True, timeout=15)
+    if proc.returncode:
+        raise RuntimeError(f"memory {command} failed")
+    return json.loads(proc.stdout)
+
+
+class Memory:
+    """Use as a context manager for automatic consolidation at the end of a batch.
+
+    Reading a candidate generalization in subsequent jobs is a separate opt-in.
+    Only verified, writable jobs can schedule a scope. No browser or model is
+    passed to the offline process.
+    """
+    def __init__(self, binary: Path, path: Path, policy: str = "exact"):
+        self.binary, self.path, self.policy = binary, path, policy
+        self.route = "none"
+        self._pending = {}
+        self.offline = []
+
+    def __enter__(self):
+        return self
+
+    def verified(self, scope):
+        if self.policy in ("exact", "dream"):
+            self._pending[tuple(sorted(scope.items()))] = dict(scope)
+
+    def __exit__(self, exc_type, exc, tb):
+        if exc_type is None:
+            for scope in self._pending.values():
+                started = time.monotonic()
+                result = manage(self.binary, self.path, "dream", scope)
+                elapsed_ms = round(1000 * (time.monotonic() - started), 2)
+                self.offline.append(dict(status=result["status"], changed=result["changed"],
+                                         elapsed_ms=elapsed_ms, tokens=0, model_calls=0))
+        self._pending.clear()

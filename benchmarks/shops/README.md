@@ -54,4 +54,4 @@ python3 -m benchmarks.shops ablate --output reports/paired.jsonl
 
 [站点](server.py)按 HTTP Host 分开路由，使用只读数据。每次试验重置事件和故障计数器。[观察器](observe.py)核对控件位置、语义、额外步骤及报价时序。[判分器](grade.py)交叉检查公开结果、当次页面观察与站点事件。错误规格、错站、旧值和没有本轮读取的正确数字都要失败。
 
-上述 Python 参考实验限定在自建页面，未接入真实模型。两种运行方式都没有覆盖图片识别、持久知识库、自动跨站发现、身份托管或写入操作。正式版本的隔离与第三方评测见[待评审方案](../../docs/benchmark-environment.md)。
+上述 Python 参考实验限定在自建页面，未接入真实模型。这两种运行方式均不读取持久经验库。独立的 [recall 和 dream 实验](../../docs/dreaming.md)会跨进程打开 SQLite，验证报价来源目录、原文复用与离线泛化。图片识别、通用跨站组合、身份托管和写入操作仍未覆盖。正式版本的隔离与第三方评测见[待评审方案](../../docs/benchmark-environment.md)。

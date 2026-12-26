@@ -96,14 +96,21 @@ def _wait(page, step, model):
         page.wait_for("document.querySelector('output')?.getAttribute('aria-busy') === 'false'")
 
 
-def run(binary, page, driver, model, spec, prior, arm, planner):
+def run(binary, page, driver, model, spec, prior, arm, planner, *, memory=None, verify=None):
     """One operation per message. Drop all refs immediately after dispatch."""
     job = dict(scope=dict(workspace="shops", identity="guest", origin=page.origin,
                           capability="public-quote"),
                model=model, spec=spec, prior=prior, disable_reuse=arm == "off",
                selection=("structure" if arm == "structure" else
                           "auto" if arm in ("auto", "auto_empty") else "model"))
-    child = subprocess.Popen([str(binary)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    argv = [str(binary)]
+    if memory is not None:
+        if prior is not None or verify is None:
+            raise ValueError("persistent jobs require a verifier and no injected path")
+        argv += ["--db", str(memory.path), memory.policy]
+        job.update(selection="auto", disable_reuse=False)
+        memory.route = "none"
+    child = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              env={}, encoding="utf-8")
     nodes = {}
     reply = job
@@ -112,11 +119,20 @@ def run(binary, page, driver, model, spec, prior, arm, planner):
             print(json.dumps(reply, ensure_ascii=False), file=child.stdin, flush=True)
             message = json.loads(child.stdout.readline())
             op = message["op"]
+            if op == "verify" and memory is not None:
+                reply = verify(message["result"])
+                if type(reply) is not bool:
+                    raise Stop("invalid verifier response")
+                continue
+            if memory is not None and op in ("stop", "done"):
+                memory.route = message["route"]
             if op == "stop":
                 raise Stop(message["reason"])
             if op == "done":
                 if child.wait(timeout=2):
                     raise Stop("runtime failed")
+                if memory is not None and message["result"]["offer"] is not None:
+                    memory.verified(job["scope"])
                 return message["result"]
             if page.js("location.origin") != page.origin:
                 raise Stop("unexpected origin")

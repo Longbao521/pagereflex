@@ -4,7 +4,7 @@ from __future__ import annotations
 from html import escape
 from urllib.parse import quote
 
-from .scenario import Product, Scenario
+from .scenario import DREAM_LABELS, Product, Scenario
 
 
 def _shell(site: str, scenario: Scenario, query: str, title: str, main: str) -> str:
@@ -48,9 +48,13 @@ def _finish(model: str) -> str:
 def _panel(scenario: Scenario, product: Product | None = None) -> str:
     """B fills the empty panel when a customer opens a product card."""
     current = product.offers[0] if product else None
-    delivery = ('<button class="delivery" aria-expanded="false" aria-controls="shipping">查看配送</button>'
-                '<p id="shipping" hidden>现货商品预计两日内发货。</p>') if product else ""
     button = "切换版本" if product and "M05" in scenario.variant else "选择规格"
+    shipping = "查看配送"
+    if product and scenario.dream_stage is not None:
+        button, shipping = DREAM_LABELS[scenario.dream_stage]
+    delivery = ('<button class="delivery" aria-expanded="false" aria-controls="shipping">'
+                f'{shipping}</button>'
+                '<p id="shipping" hidden>现货商品预计两日内发货。</p>') if product and shipping else ""
     step = '<button class="capacity" hidden>选择容量</button>' if (
         not product and "M06" in scenario.variant) else ""
     options = "".join(

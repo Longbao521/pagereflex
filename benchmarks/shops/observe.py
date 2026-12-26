@@ -6,6 +6,8 @@ import json
 from pagereflex.ax import AXPage
 from pagereflex.paths import Stop
 
+from .scenario import DREAM_LABELS
+
 
 def instrument(session):
     # Playwright and this observer have separate CDP sessions. Enable Page on ours
@@ -61,6 +63,9 @@ def observe(page: AXPage, site: str, requested: str, record) -> dict:
                 version:read('.version'), available:buttons.filter(b => !b.disabled).map(b => b.innerText),
                 selected:buttons.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.innerText),
                 disabled, picker:panel.querySelector('.choose').innerText,
+                labels:[...panel.querySelectorAll('button[aria-expanded]:enabled')]
+                    .filter(visible).map(b => b.innerText.trim()),
+                clicks:window.openedPanels ?? null,
                 extra:window.capacitySteps ?? null, timeline:window.shopEvents ?? null};
     })()""")
     if not result:
@@ -94,6 +99,15 @@ def validate(scenario, probes, events, control):
             "M02" not in changes and search["rect"] != before["rect"]):
         errors.append("input position")
     name = "切换版本" if "M05" in changes else "选择规格"
+    if scenario.dream_stage is not None:
+        name, shipping = DREAM_LABELS[scenario.dream_stage]
+        expected = [name]
+        if shipping:
+            expected.insert(0 if scenario.seed % 2 else 1, shipping)
+        if a.get("labels") != expected or [b for b in a["buttons"] if b in expected] != expected:
+            errors.append("disclosure labels or order")
+        if a.get("clicks") != [name]:
+            errors.append("disclosure clicks")
     if a["picker"] != name or a["buttons"].count(name) != 1:
         errors.append("picker label")
     if a["available"] != control["a"]["available"]:

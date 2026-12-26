@@ -2,6 +2,9 @@
 //! model access. Neither endpoint nor credentials are part of an action recipe.
 use serde::{Deserialize, Serialize};
 
+mod dream;
+pub mod memory;
+
 pub type Result<T> = std::result::Result<T, &'static str>;
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -219,6 +222,14 @@ impl Job {
 /// The host can persist a returned candidate only after independently validating
 /// the current observation. A correct stock-out never promotes a partial path.
 pub fn lookup(job: Job, host: &mut impl Host) -> Result<Outcome> {
+    lookup_inner(job, host, None)
+}
+
+fn lookup_inner(
+    job: Job,
+    host: &mut impl Host,
+    session: Option<&mut memory::Session>,
+) -> Result<Outcome> {
     use Step::*;
     if job.scope.workspace.is_empty()
         || job.scope.identity.is_empty()
@@ -246,7 +257,21 @@ pub fn lookup(job: Job, host: &mut impl Host) -> Result<Outcome> {
     let detail = host.view()?;
     job.check(&detail, None)?;
     let url = detail.url;
-    walk.perform(host, OpenOptions, &detail.expanders)?;
+    // Resolve persisted paths only after checking the current product and origin.
+    let mut session = session;
+    let recalled = session
+        .as_deref_mut()
+        .and_then(|s| s.resolve(&detail.expanders));
+    if let Some(path) = recalled.as_ref() {
+        walk.prior = Some(path);
+    }
+    let opening = walk.perform(host, OpenOptions, &detail.expanders);
+    if walk.drift == Some(3) {
+        if let Some(s) = session {
+            s.missed();
+        }
+    }
+    opening?;
     let mut view = host.view()?;
     job.check(&view, Some(&url))?;
     if view.options.is_none() {

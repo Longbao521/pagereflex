@@ -1,7 +1,7 @@
 """Deterministic, evaluator-side shop fixtures. Never serve a manifest to a client."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
 
 
@@ -11,6 +11,20 @@ VARIANTS = {
     "N02": ("base", "M03", "M06", "M08", "M06+M08"),
 }
 PHASES = ("warm", "measure", "recheck")
+
+# Separate diagnostic. Each pair names the picker and optional shipping disclosure.
+DREAM_TRAIN = ("learn1", "learn2", "holdout")
+DREAM_TEST = ("known", "new", "collision", "unrelated")
+DREAM_LABELS = {
+    "learn1": ("选择规格", None),
+    "learn2": ("切换规格", None),
+    "holdout": ("调整规格", None),
+    "known": ("选择规格", "查看配送"),
+    "new": ("更换规格", "查看配送"),
+    "collision": ("更换规格", "配送规格"),
+    "unrelated": ("切换版本", "查看配送"),
+    "poison": ("切换版本", "查看规格"),
+}
 
 
 @dataclass(frozen=True)
@@ -39,14 +53,17 @@ class Scenario:
     catalog: dict[str, tuple[Product, ...]]
     input_id: str
     delay_ms: int
-    delivery_first: bool | None = None  # Separate disclosure probe only.
+    delivery_first: bool | None = None  # None hides the shipping disclosure.
+    dream_stage: str | None = None
 
     def manifest(self) -> dict:
         """Return a detached JSON-ready snapshot, including private evaluation data."""
         template = "detail@1"
         if self.delivery_first is not None:
             template = "delivery-first@1" if self.delivery_first else "delivery-last@1"
-        return {
+        if self.dream_stage is not None:
+            template = "dream-single@1" if self.delivery_first is None else "dream-" + template
+        result = {
             "generator": GENERATOR, "templates": {"a": template, "b": "cards@1"},
             "identity": "guest", "locale": "zh-CN",
             "case": self.case, "seed": self.seed, "variant": self.variant,
@@ -60,6 +77,9 @@ class Scenario:
                 for site, products in self.catalog.items()
             },
         }
+        if self.dream_stage is not None:
+            result["dream_stage"] = self.dream_stage
+        return result
 
 
 def _key(seed: int, stream: str) -> str:
@@ -118,3 +138,19 @@ def build(case: str, seed: int = 101, variant: str = "base", phase: str = "measu
     delay = 800 if seed == 101 else 500 + int(_key(seed, "timing/first"), 16) % 501
     return Scenario(case, seed, variant, phase, model, spec, catalog, control,
                     delay if "M07" in changes else 0)
+
+
+def dream_fixture(seed: int, stage: str) -> Scenario:
+    """Keep older training models visible, but never show one test to another."""
+    stages = (*DREAM_TRAIN, *DREAM_TEST, "poison")
+    if stage not in stages:
+        raise ValueError("unknown dream stage")
+    base = build("R01", seed, phase="warm")
+    # R1 is already a distractor. Each stage adds its own model to a training prefix.
+    prefix = DREAM_TRAIN[:stages.index(stage)]
+    models = tuple(_qingchuan(seed, 2 + stages.index(s), False) for s in (*prefix, stage))
+    catalog = {**base.catalog, "a": base.catalog["a"] + models}
+    training = stage in DREAM_TRAIN
+    return replace(base, model=models[-1].model, catalog=catalog, dream_stage=stage,
+                   phase="warm" if training else "measure",
+                   delivery_first=None if training else bool(seed % 2))

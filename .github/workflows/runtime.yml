@@ -41,10 +41,15 @@ jobs:
           python -m playwright install --with-deps chromium
           npm install --global agent-browser@0.45.1
           agent-browser --version
+      - name: Reopen persistent experience with a new host process
+        run: |
+          python -m benchmarks.shops.recall learn --db "$RUNNER_TEMP/demo.sqlite"
+          python -m benchmarks.shops.recall reuse --db "$RUNNER_TEMP/demo.sqlite"
       - name: Check the model and driver on local simulated stores
         if: github.event_name != 'pull_request'
         run: |
           bash benchmarks/shops/with_qwen.sh bash -ec '
             python -m benchmarks.shops.experiment
             python -m benchmarks.shops.experiment --disclosures --seeds 101
+            python -m benchmarks.shops.dream
           '

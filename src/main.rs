@@ -1,4 +1,5 @@
 //! One JSON-lines session per invocation. The host controls the page, not the model.
+use pagereflex::memory::{Policy, Store};
 use pagereflex::{lookup, Control, Host, Result, Step, View};
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
@@ -47,13 +48,47 @@ impl Host for Channel {
     }
 }
 
-fn main() {
-    match read().and_then(|job| lookup(job, &mut Channel)) {
-        Ok(result) => {
-            let _ = send(json!({"op": "done", "result": result}));
+fn run(route: &mut &'static str) -> Result<Value> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.is_empty() {
+        let result = lookup(read()?, &mut Channel)?;
+        return Ok(json!({"op":"done","result":result}));
+    }
+    if let [mode, command, path] = args.as_slice() {
+        if mode == "memory" {
+            return Store::open(path)?.manage(command, &read()?);
         }
-        Err(message) => {
-            let _ = send(json!({"op":"stop","reason":message}));
+    }
+    let usage = "usage: pagereflex [--db PATH [exact|dream|lexical|off] | memory COMMAND PATH]";
+    if !matches!(args.len(), 2 | 3) || args[0] != "--db" {
+        return Err(usage);
+    }
+    let policy = match args.get(2).map(String::as_str).unwrap_or("exact") {
+        "exact" => Policy::Exact,
+        "dream" => Policy::Dream,
+        "lexical" => Policy::Lexical,
+        "off" => Policy::Off,
+        _ => return Err(usage),
+    };
+    let mut store = Store::open(&args[1])?;
+    let result = store.run(read()?, &mut Channel, policy, |outcome| {
+        send(json!({"op":"verify","result":outcome}))?;
+        read::<bool>()
+    });
+    *route = store.route;
+    Ok(json!({"op":"done","result":result?,"route":route}))
+}
+
+fn main() {
+    let mut route = "none";
+    match run(&mut route) {
+        Ok(message) => {
+            if send(message).is_err() {
+                std::process::exit(1);
+            }
+        }
+        Err(reason) => {
+            let _ = send(json!({"op":"stop","reason":reason,"route":route}));
             std::process::exit(1);
         }
     }
