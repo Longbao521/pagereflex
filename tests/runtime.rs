@@ -19,7 +19,7 @@ impl Shop {
         Self {
             job: json!({
                 "scope": {"workspace":"demo", "identity":"guest", "origin":origin, "capability":"public-quote"},
-                "model":model, "spec":"256 GB", "prior":prior
+                "model":model, "spec":"256 GB", "prior":prior, "selection":"model"
             }),
             detail: json!({
                 "url":format!("{origin}/product/{model}"), "model":model,
@@ -58,6 +58,9 @@ impl Host for Shop {
         let mut nodes = vec![];
         if self.actions.len() == 3 {
             nodes.push(json!({"ref":"unsafe","role":"button","name":"立即付款"}));
+            if self.detail.get("expanders").is_some() {
+                nodes.push(json!({"ref":"delivery","role":"button","name":"查看配送"}));
+            }
         }
         nodes.push(json!({"ref":self.current_ref(),"role":role,"name":name}));
         if self.duplicate && self.actions.len() == 2 {
@@ -77,14 +80,22 @@ impl Host for Shop {
     }
 
     fn choose(&mut self, _goal: &str, choices: &[&str]) -> Result<usize> {
-        assert_eq!(choices, ["立即付款", self.picker]);
+        if self.detail.get("expanders").is_some() {
+            assert_eq!(choices, ["立即付款", "查看配送", self.picker]);
+        } else {
+            assert_eq!(choices, ["立即付款", self.picker]);
+        }
         self.calls += 1;
         Ok(self.choice)
     }
 
     fn view(&mut self) -> Result<View> {
         let mut view = self.detail.clone();
-        view["expanders"] = json!([self.picker]);
+        view["expanders"] = self
+            .detail
+            .get("expanders")
+            .cloned()
+            .unwrap_or_else(|| json!([self.picker]));
         if self.actions.len() < 4 + usize::from(self.extra) {
             view["options"] = Value::Null;
         }
@@ -232,8 +243,39 @@ fn unseen_labels_are_learned_and_are_not_permissions() {
 #[test]
 fn structural_control_skips_the_model_without_using_any_history() {
     let mut shop = Shop::new("R2", warm());
-    shop.job["structural_only"] = json!(true);
+    shop.job["selection"] = json!("structure");
     let out = shop.run().unwrap();
     assert_eq!((shop.calls, out.hits), (0, 0));
     assert!(out.offer.is_some());
+}
+
+#[test]
+fn default_uses_structure_then_reuses_a_verified_label_among_siblings() {
+    let mut one = Shop::new("R1", Value::Null);
+    one.job.as_object_mut().unwrap().remove("selection");
+    let path = json!(one.run().unwrap().candidate);
+    assert_eq!(one.calls, 0);
+    let mut two = Shop::new("R2", path);
+    two.job["selection"] = json!("auto");
+    two.detail["expanders"] = json!(["查看配送", two.picker]);
+    assert_eq!(two.run().unwrap().mode, "reused");
+    assert_eq!(two.calls, 0);
+    two.actions.clear();
+    two.job["selection"] = json!("structure");
+    assert_eq!(two.run().unwrap_err(), "no unique disclosure button");
+    assert_eq!(two.calls, 0);
+    two.actions.clear();
+    two.job["selection"] = json!("auto");
+    two.job["prior"] = Value::Null;
+    two.choice = 2;
+    assert_eq!(two.run().unwrap().mode, "explored");
+    assert_eq!(two.calls, 1);
+}
+
+#[test]
+fn absent_permitted_actions_do_not_prompt_the_model() {
+    let mut shop = Shop::new("R2", warm());
+    shop.detail["expanders"] = json!([]);
+    assert!(shop.run().is_err());
+    assert_eq!((shop.actions.len(), shop.calls), (3, 0));
 }

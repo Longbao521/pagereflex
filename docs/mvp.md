@@ -4,7 +4,7 @@
 
 ## 01　已确认范围
 
-首版交付接入现有 Harness 的本地运行时、CLI 与结构化接口、一个参考 Harness 适配器和一套 Benchmark。优先支持桌面 Chromium 和 agent-browser，人工交互提供可选的 A2UI 固定模板。评测辅助工具使用 Python，运行时语言与存储技术另行评审。
+首版交付接入现有 Harness 的本地运行时、CLI 与结构化接口、一个参考 Harness 适配器和一套 Benchmark。优先支持桌面 Chromium 和 agent-browser，人工交互提供可选的 A2UI 固定模板。[运行时原型](rust-pilot.md)采用 Rust，Python 承担参考宿主、浏览器适配和评测。长期存储技术待评审。
 
 | 优先项 | v0.1 必须做到 | 验收证据 |
 |---|---|---|
@@ -27,7 +27,7 @@
 
 ## 03　建议交付顺序（待评审）
 
-[本地原型](../benchmarks/shops/) 先覆盖 M0 和部分 M1。在两个模拟商城上用 Playwright 测试适配器验证 R01、N02 的行为和独立判分。生产驱动的接入方式与正式架构仍待评审。原型通过不能证明 MVP 达到量化门槛。
+[本地原型](../benchmarks/shops/) 先覆盖 M0 和部分 M1。在两个模拟商城上用 Playwright 验证 R01、N02 的页面行为与判分，再用 Rust、agent-browser 和本地 Qwen 测量复用效果。长期存储和完整架构仍待评审。原型通过不能证明 MVP 达到量化门槛。
 
 | 里程碑 | 最小可展示结果 | 先后原因 |
 |---|---|---|

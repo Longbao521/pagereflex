@@ -14,7 +14,11 @@ def instrument(session):
     session.send("Page.addScriptToEvaluateOnNewDocument", {"source": """
       window.shopEvents = [];
       window.capacitySteps = [];
+      window.openedPanels = [];
       window.addEventListener('click', e => {
+        if (e.target.matches('.panel button[aria-expanded]')) {
+          window.openedPanels.push(e.target.innerText.trim());
+        }
         if (e.target.matches('button.capacity')) {
           window.capacitySteps.push(document.querySelector('[role=group]').hidden
                                     && !!e.target.getClientRects().length);

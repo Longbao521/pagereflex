@@ -33,6 +33,14 @@ class ServerTests(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_delivery_panel_is_opt_in_and_can_swap_positions(self):
+        self.assertNotIn("查看配送", self.request("a", "/product/R2"))
+        for first in (True, False):
+            self.shops.reset(replace(build("R01"), delivery_first=first))
+            page = self.request("a", "/product/R2")
+            self.assertEqual(page.count('aria-expanded="false"'), 2)
+            self.assertEqual(page.index("查看配送") < page.index("选择规格"), first)
+
     def test_a_order_markup_and_fresh_quote(self):
         listing = self.request("a", "/?q=" + quote("晴川 R2"))
         self.assertLess(listing.index("/product/R1"), listing.index("/product/R2"))

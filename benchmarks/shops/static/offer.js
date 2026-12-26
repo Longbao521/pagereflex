@@ -4,6 +4,12 @@ const panel = document.querySelector(".panel");
 if (panel) {
   const output = panel.querySelector("output");
   const choose = panel.querySelector(".choose");
+  const delivery = panel.querySelector(".delivery");
+  if (delivery) delivery.onclick = () => {
+    const opening = delivery.getAttribute("aria-expanded") === "false";
+    delivery.setAttribute("aria-expanded", String(opening));
+    panel.querySelector("#shipping").hidden = !opening;
+  };
   const capacity = panel.querySelector(".capacity");
   const group = panel.querySelector('[role="group"]');
   const notice = panel.querySelector(".notice");

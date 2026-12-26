@@ -34,6 +34,17 @@ pub struct Recipe {
     picker: String,
 }
 
+/// Auto accepts an unambiguous read-only disclosure before spending inference.
+/// The other two modes are diagnostic controls, not separate learning stores.
+#[derive(Clone, Copy, Default, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum Selection {
+    #[default]
+    Auto,
+    Model,
+    Structure,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Job {
@@ -44,7 +55,7 @@ pub struct Job {
     #[serde(default)]
     disable_reuse: bool,
     #[serde(default)]
-    structural_only: bool,
+    selection: Selection,
 }
 
 #[derive(Debug, Deserialize)]
@@ -172,11 +183,12 @@ impl Walk<'_> {
         if step == Step::OpenOptions {
             let label = match self.prior {
                 Some(path) => &path.picker,
-                None if self.job.structural_only => match expanders {
-                    [one] => one,
-                    _ => return Err("no unique disclosure button"),
+                None => match (self.job.selection, expanders) {
+                    (Selection::Auto | Selection::Structure, [one]) => one,
+                    (Selection::Structure, _) => return Err("no unique disclosure button"),
+                    (_, []) => return Err("no permitted disclosure button"),
+                    _ => picker(host, &nodes)?,
                 },
-                None => picker(host, &nodes)?,
             };
             if !permitted_label(label, expanders) {
                 return Err("choice outside read-only policy");
@@ -217,10 +229,9 @@ pub fn lookup(job: Job, host: &mut impl Host) -> Result<Outcome> {
     {
         return Err("invalid scope or target");
     }
-    let prior = job
-        .prior
-        .as_ref()
-        .filter(|p| !job.disable_reuse && !job.structural_only && p.scope == job.scope);
+    let prior = job.prior.as_ref().filter(|p| {
+        !job.disable_reuse && job.selection != Selection::Structure && p.scope == job.scope
+    });
     let mut walk = Walk {
         job: &job,
         prior,

@@ -101,7 +101,8 @@ def run(binary, page, driver, model, spec, prior, arm, planner):
     job = dict(scope=dict(workspace="shops", identity="guest", origin=page.origin,
                           capability="public-quote"),
                model=model, spec=spec, prior=prior, disable_reuse=arm == "off",
-               structural_only=arm == "structure")
+               selection=("structure" if arm == "structure" else
+                          "auto" if arm in ("auto", "auto_empty") else "model"))
     child = subprocess.Popen([str(binary)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              env={}, encoding="utf-8")
     nodes = {}

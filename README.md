@@ -4,11 +4,11 @@
 
 面向 AI Agent 的开源自学习浏览器运行时。一次成功的网页操作，应能在新任务中被自动发现、复用和验证。
 
-> **Working prototype · 可运行原型**　两个本地模拟商城已经支持从一次查询中自动保留 AX 操作路径、换商品复用、控件更名后重新定位，以及规格不一致时停止比价。当前用脚本模拟主 Agent，仅验证机制。尚未接入真实模型、agent-browser、登录或交易。
+> **Working prototype · 可运行原型**　两个本地模拟商城已经支持从一次查询中自动保留 AX 操作路径、换商品复用、控件更名后重新定位，以及规格不一致时停止比价。Rust 运行时已通过参考宿主接入 agent-browser 和本地 Qwen，模型负责选择规格入口。当前只处理合成只读任务，未接入登录、交易或任意站点。
 
 ## Try it / 先看它如何学会一次查询
 
-在仓库根目录用 Python 3.10+ 运行。仅浏览器诊断需要 Playwright 和 Chromium。
+在仓库根目录用 Python 3.10+ 运行。下面三步可单独检查商城、网页变化和判分器，不需要模型或 Rust。
 
 ```sh
 python3 -m pip install playwright
@@ -19,6 +19,18 @@ python3 -m benchmarks.shops demo
 先查晴川 R1，再换成 R2。旧商品仍排在前面，增强版的 2399 元也会在切换规格时短暂保留。系统必须重新读出标准版的 2199 元。接着换到 R3，对比修复前后的经验。最后检查另一家店的低价是否属于同一容量。
 
 用 `python3 -m benchmarks.shops ablate` 跑开关复用策略的配对实验。详见[复现步骤和判读方法](benchmarks/shops/README.md)。这些诊断与 360 条正式评测分开记账。
+
+### 运行 Rust 与真实模型对照
+
+在 Linux x86_64 上安装稳定版 Rust、Node.js 24 和上面的浏览器依赖。以下脚本会下载并校验约 492 MiB 的模型和推理程序。在本机运行，免 API 密钥。
+
+```sh
+cargo build --release --locked
+npm install -g agent-browser@0.45.1
+bash benchmarks/shops/with_qwen.sh python3 -m benchmarks.shops.experiment --seeds 101
+```
+
+去掉 `--seeds 101` 可跑五个种子，比较每次问模型、复用已经验证的操作、仅根据当前页面结构选择三种方式。另加 `--disclosures` 则单独检查“查看配送”和“选择规格”交换位置时，自动复用能否选对入口。查看[运行时说明、实验限制与复现命令](docs/rust-pilot.md)和[自动检查](https://github.com/Longbao521/pagereflex/actions/workflows/runtime.yml)。
 
 ## What should work / 第一版要证明什么
 

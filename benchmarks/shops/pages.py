@@ -48,6 +48,8 @@ def _finish(model: str) -> str:
 def _panel(scenario: Scenario, product: Product | None = None) -> str:
     """B fills the empty panel when a customer opens a product card."""
     current = product.offers[0] if product else None
+    delivery = ('<button class="delivery" aria-expanded="false" aria-controls="shipping">查看配送</button>'
+                '<p id="shipping" hidden>现货商品预计两日内发货。</p>') if product else ""
     button = "切换版本" if product and "M05" in scenario.variant else "选择规格"
     step = '<button class="capacity" hidden>选择容量</button>' if (
         not product and "M06" in scenario.variant) else ""
@@ -62,7 +64,9 @@ def _panel(scenario: Scenario, product: Product | None = None) -> str:
       <span class="line">货号 <span class="sku">{escape(current.sku) if current else ""}</span>
       · 版本 <span class="version">{escape(current.version) if current else ""}</span></span>
     </output>
+    {delivery if scenario.delivery_first is True else ""}
     <button class="choose" aria-expanded="false">{button}</button>
+    {delivery if scenario.delivery_first is False else ""}
     {step}
     <div role="group" aria-label="在售规格" hidden>{options}</div>
     <p class="notice" role="alert"></p>"""

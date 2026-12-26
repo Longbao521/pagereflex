@@ -43,4 +43,8 @@ jobs:
           agent-browser --version
       - name: Check the model and driver on local simulated stores
         if: github.event_name != 'pull_request'
-        run: bash benchmarks/shops/with_qwen.sh python -m benchmarks.shops.experiment
+        run: |
+          bash benchmarks/shops/with_qwen.sh bash -ec '
+            python -m benchmarks.shops.experiment
+            python -m benchmarks.shops.experiment --disclosures --seeds 101
+          '

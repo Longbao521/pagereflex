@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import patch
 
-from benchmarks.shops.experiment import report
+from benchmarks.shops.experiment import disclosure_report, report
 from benchmarks.shops.host import _debug_port
 from pagereflex.ax import BrowserError
 
@@ -48,3 +48,26 @@ class ExperimentTests(unittest.TestCase):
             self.assertEqual(results["pairs"]["invalid"], 1)
         with self.assertRaises(ValueError):
             report([self.row("on"), self.row("on")])
+
+    def test_disclosures_keep_failed_lookups_and_detect_missing_or_wrong_actions(self):
+        def example(arm, order, ok, clicks, calls):
+            return self.row(arm, ok=ok, phase="warm" if order == "detail@1" else "measure",
+                            manifest={"templates":{"a":order}}, model_calls=calls,
+                            verdict={"reason": "verified" if ok else "no unique disclosure button"},
+                            initial_paths=int(arm == "auto" and order != "detail@1"),
+                            recipes={}, answer={"offers":[]}, paths={"a":{"mode":"reused"}},
+                            disclosures={"clicks":clicks, "labels": ["查看配送", "选择规格"]
+                                         if order == "delivery-first@1" else ["选择规格", "查看配送"]})
+
+        rows = [example("auto", "detail@1", True, [], 0)]
+        for order in ("delivery-first@1", "delivery-last@1"):
+            rows.extend([example("auto", order, True, ["选择规格"], 0),
+                         example("structure", order, False, [], 0),
+                         example("auto_empty", order, False, ["查看配送"], 1)])
+        result = disclosure_report(rows)
+        self.assertTrue(result["mechanism_verified"])
+        self.assertEqual(result["groups"]["auto_empty"]["verified"], 0)
+        self.assertFalse(disclosure_report(rows[:-1])["mechanism_verified"])
+        self.assertFalse(disclosure_report(rows + [rows[-1]])["mechanism_verified"])
+        rows[1]["disclosures"]["clicks"] = ["查看配送", "选择规格"]
+        self.assertFalse(disclosure_report(rows)["mechanism_verified"])

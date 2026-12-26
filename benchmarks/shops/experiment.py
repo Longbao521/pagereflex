@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from contextlib import nullcontext
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -27,6 +28,7 @@ def trial(pw, shops, args, fixture, arm, initial, control=None):
     shops.reset(fixture)
     answer = dict(offers=[], missing=[], compared=False)
     probes, traces, candidates = {}, {}, {}
+    disclosures = None
     calls = prompt = completion = 0
     model_ms = 0.0
     metered = True
@@ -47,6 +49,12 @@ def trial(pw, shops, args, fixture, arm, initial, control=None):
                     completion += planner.completion_tokens
                     metered &= planner.usage_complete
                     model_ms += planner.elapsed_ms
+                    if fixture.delivery_first is not None:
+                        disclosures = page.js("""({
+                          labels: [...document.querySelectorAll('.panel button[aria-expanded]:enabled')]
+                            .filter(b => b.getClientRects().length).map(b => b.innerText.trim()),
+                          clicks: window.openedPanels
+                        })""")
                 probes[site] = observe(page, site, fixture.spec, shops.record)
                 probes[site]["search"] = search
                 traces[site] = {k: data[k] for k in ("hits", "mode", "drift_at")}
@@ -78,7 +86,7 @@ def trial(pw, shops, args, fixture, arm, initial, control=None):
                 tokens=prompt + completion if metered else None, usage_complete=metered,
                 verdict=verdict, faults=faults, answer=answer, paths=traces,
                 recipes=candidates if ok else {}, initial_paths=len(initial),
-                probes=probes, manifest=fixture.manifest(), events=shops.events)
+                probes=probes, manifest=fixture.manifest(), events=shops.events, disclosures=disclosures)
 
 
 def matrix(pw, shops, args):
@@ -110,6 +118,69 @@ def matrix(pw, shops, args):
                     for arm, snapshot in (("K1", k1), ("K2", changed["recipes"])):
                         yield trial(pw, shops, args, build(case, seed, variant, "recheck"),
                                     arm, snapshot, ctrl["probes"] if ctrl["ok"] else None)
+
+
+def disclosure_matrix(pw, shops, args):
+    """Keep both button orders, including any errors made by a positional model."""
+    for seed in args.seeds:
+        warm = trial(pw, shops, args, build("R01", seed, phase="warm"), "auto", {})
+        yield warm
+        for first in (True, False):
+            fixture = replace(build("R01", seed), delivery_first=first)
+            arms = ("structure", "auto_empty", "auto")
+            for arm in (arms if first else reversed(arms)):
+                yield trial(pw, shops, args, fixture, arm, warm["recipes"] if arm == "auto" else {})
+
+
+def disclosure_report(rows):
+    # A refusal is still a failed lookup. Check the stop independently from task success.
+    valid = True
+    groups = {}
+    seen = set()
+    expected_keys = {("detail@1", "warm")}
+    expected_keys.update((template, arm)
+                         for template in ("delivery-first@1", "delivery-last@1")
+                         for arm in ("structure", "auto", "auto_empty"))
+    for row in rows:
+        arm = "warm" if row["phase"] == "warm" else row["arm"]
+        template = row["manifest"]["templates"]["a"]
+        key = (row["seed"], template, arm)
+        valid &= key not in seen and (template, arm) in expected_keys
+        seen.add(key)
+        group = groups.setdefault(arm, dict(attempts=0, verified=0, model_calls=0, tokens=0))
+        group["attempts"] += 1
+        group["verified"] += int(row["ok"])
+        group["model_calls"] += row["model_calls"]
+        if row["tokens"] is None:
+            group["tokens"] = None
+        elif group["tokens"] is not None:
+            group["tokens"] += row["tokens"]
+        valid &= not row["faults"] and row["usage_complete"]
+        if arm == "warm":
+            valid &= row["ok"] and row["model_calls"] == 0
+            continue
+        expected = ["查看配送", "选择规格"]
+        if template == "delivery-last@1":
+            expected.reverse()
+        evidence = row["disclosures"] or {}
+        valid &= evidence.get("labels") == expected
+        clicks = evidence.get("clicks")
+        if arm == "structure":
+            valid &= (not row["ok"] and clicks == [] and row["model_calls"] == 0
+                      and row["verdict"]["reason"] == "no unique disclosure button")
+        elif arm == "auto":
+            valid &= (row["ok"] and clicks == ["选择规格"] and row["model_calls"] == 0
+                      and row["paths"].get("a", {}).get("mode") == "reused")
+        else:
+            # Model accuracy is a measurement. Reject unmetered runs or false successes.
+            valid &= row["model_calls"] == 1 and not row["initial_paths"]
+            if row["ok"]:
+                valid &= clicks == ["选择规格"]
+            else:
+                valid &= (not row["recipes"] and not row["answer"]["offers"]
+                          and clicks in ([], ["查看配送"]))
+    valid &= len(seen) == len({r["seed"] for r in rows}) * len(expected_keys)
+    return dict(groups=groups, mechanism_verified=bool(rows) and valid)
 
 
 def report(rows):
@@ -181,6 +252,7 @@ def main():
     parser.add_argument("--endpoint", default=os.getenv("LLAMA_BASE_URL", "").rstrip("/") + "/chat/completions")
     parser.add_argument("--seeds", type=int, nargs="+", default=[101, 202, 303, 404, 505])
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--disclosures", action="store_true", help="separate two-button diagnostic")
     args = parser.parse_args()
     if not args.model or not args.binary.is_file():
         parser.error("build the Rust executable and configure a loopback model first")
@@ -197,12 +269,19 @@ def main():
     rows = []
     with sync_playwright() as pw, Shops(build("R01")) as shops:
         with (args.output.open("x", encoding="utf-8") if args.output else nullcontext()) as out:
-            for r in matrix(pw, shops, args):
+            run = disclosure_matrix if args.disclosures else matrix
+            for r in run(pw, shops, args):
                 rows.append(r)
                 if out:
                     print(json.dumps(r, ensure_ascii=False), file=out, flush=True)
+                if args.disclosures:
+                    print(r["manifest"]["templates"]["a"], r["disclosures"], flush=True)
                 print(r["seed"], r["case"], r["variant"], r["arm"], r["verdict"]["reason"],
                       r["faults"], r["model_calls"], r["tokens"], r["elapsed_ms"], flush=True)
+    if args.disclosures:
+        results = disclosure_report(rows)
+        print(json.dumps(results, indent=2))
+        return int(not results["mechanism_verified"] or len(rows) != 7 * len(args.seeds))
     results = report(rows)
     print(json.dumps(results, indent=2))
     # Mechanism checks only. Do not claim a performance win or release qualification.

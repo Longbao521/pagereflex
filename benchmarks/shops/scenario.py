@@ -39,11 +39,15 @@ class Scenario:
     catalog: dict[str, tuple[Product, ...]]
     input_id: str
     delay_ms: int
+    delivery_first: bool | None = None  # Separate disclosure probe only.
 
     def manifest(self) -> dict:
         """Return a detached JSON-ready snapshot, including private evaluation data."""
+        template = "detail@1"
+        if self.delivery_first is not None:
+            template = "delivery-first@1" if self.delivery_first else "delivery-last@1"
         return {
-            "generator": GENERATOR, "templates": {"a": "detail@1", "b": "cards@1"},
+            "generator": GENERATOR, "templates": {"a": template, "b": "cards@1"},
             "identity": "guest", "locale": "zh-CN",
             "case": self.case, "seed": self.seed, "variant": self.variant,
             "phase": self.phase, "model": self.model, "spec": self.spec,
