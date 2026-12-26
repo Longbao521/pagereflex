@@ -1,0 +1,186 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 16px/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #192822;
+}
+button, input { font: inherit; color: inherit; }
+button, a { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+a { text-decoration: none; color: inherit; }
+:focus-visible { outline: 3px solid #2968df; outline-offset: 3px; }
+h1, h2, p { margin: 0; }
+[hidden] { display: none !important; }
+header, form, .brand { display: flex; align-items: center; }
+.brand { font-size: 21px; font-weight: 750; white-space: nowrap; }
+form input { min-width: 0; flex: 1; background: transparent; border: 0; padding: 9px 14px; }
+form button { border: none; color: white; padding: 9px 20px; font-weight: 600; }
+
+/* A locally drawn pair of handsets. The different finishes share a frame. */
+.art {
+  --dark: #185a54;
+  --mid: #57a28e;
+  --light: #c3e5c9;
+  font-size: 17px;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(125deg, #f8faf9, #e2ebe6);
+}
+.art.ice {
+  --dark: #1f4070;
+  --mid: #6694cc;
+  --light: #d1edff;
+  background: linear-gradient(122deg, #f3f7fe, #dce8f6);
+}
+.art.sand {
+  --dark: #6c4837;
+  --mid: #cd9879;
+  --light: #ffe2b4;
+  background: linear-gradient(140deg, #fff9ed, #f1e4d7);
+}
+.art::before, .art::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border: .1em solid #29302f;
+  border-radius: .88em;
+  width: 5em;
+  height: 10.3em;
+  box-shadow: .09em .12em .07em #fff inset, -.13em .15em .04em #252937, -.3em .7em 1em #1e243933;
+}
+.art::before {
+  transform: translate(-88%, -53%) rotate(-11deg);
+  background:
+    radial-gradient(circle at 39% 15%, #fff 0 2%, #fff4 2.5%, transparent 4%),
+    radial-gradient(circle at 20% 11%, #8aa 0, #121a25 4%, #080d11 5%, #65707b 5.5%, #16191c 6.5%, transparent 7%),
+    radial-gradient(circle at 20% 27%, #8aa 0, #121a25 4%, #080d11 5%, #65707b 5.5%, #16191c 6.5%, transparent 7%),
+    linear-gradient(130deg, var(--light), var(--mid), var(--dark));
+}
+.art::after {
+  transform: translate(-11%, -47%) rotate(10deg);
+  background:
+    radial-gradient(circle at 50% 5%, #000 0 1.6%, transparent 2%),
+    radial-gradient(ellipse 120% 45% at 68% 95%, var(--dark), var(--mid) 78%, #fff 98%, transparent),
+    radial-gradient(ellipse 140% 45% at 30% 12%, var(--light), var(--mid) 72%, var(--dark) 99%, transparent),
+    linear-gradient(45deg, var(--dark), var(--light));
+  border: .22em solid #16191b;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.a { --accent: #14624e; background: white; min-height: 100vh; }
+.b { --accent: #ab3425; background: #f7f2ed; color: #271e1b; min-height: 100vh; }
+.brand i {
+  width: 30px;
+  margin-right: 10px;
+  height: 30px;
+  background: var(--accent);
+  border-radius: 100% 4px 100% 4px;
+  transform: rotate(-10deg);
+}
+.b .brand i { border-radius: 50%; box-shadow: -7px 0 #eda75a; margin-left: 7px; }
+header, main { width: min(1120px, 90%); margin: auto; }
+header { padding: 22px 0; justify-content: space-between; border-bottom: 1px solid #dadfdb; }
+.brand { align-self: flex-start; margin-top: 5px; }
+form { width: min(420px, 70%); background: white; border: 1px solid #b3bfb9; border-radius: 8px; }
+form button { background: var(--accent); border-radius: 0 7px 7px 0; }
+.field { flex: 1; min-width: 0; }
+.field input { width: 100%; }
+.lower form { margin-top: 68px; }
+main { padding: 40px 0 60px; }
+h1 { font-size: 32px; line-height: 1.35; overflow-wrap: anywhere; }
+h2, .cards strong { font-size: 21px; }
+.hint { margin-top: 6px; font-size: 15px; color: #595f5b; }
+.shelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr)); gap: 24px; margin-top: 26px; }
+.shelf a { color: var(--accent); }
+.shelf h2 { color: #14271f; margin: 12px 0 3px; }
+.shelf a:hover h2, .back:hover, .cards a:hover strong { text-decoration: underline; }
+.shelf .art { height: 275px; border-radius: 14px; }
+.shelf a:only-child { max-width: 354px; }
+.back { font-weight: 600; color: var(--accent); }
+article {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 7%;
+  align-items: center;
+  margin-top: 22px;
+}
+article .art { border-radius: 18px; height: 480px; font-size: clamp(23px, 2.5vw, 30px); }
+article .panel { min-height: 355px; }
+article h1 { font-size: 38px; }
+output { display: block; margin: 20px 0 24px; }
+.line { display: block; color: #525f59; font-size: 14px; }
+output strong { font-size: 24px; font-weight: 600; line-height: 1.4; color: var(--accent); }
+.amount { font-size: 38px; }
+output[aria-busy=true] strong::after { content: " 报价更新中…"; font-size: 14px; }
+.panel button {
+  border: 1px solid #a7afa9;
+  background: white;
+  border-radius: 9px;
+  min-height: 46px;
+  padding: 8px 20px;
+}
+.panel .choose { background: var(--accent); color: white; border-color: var(--accent); }
+.panel .choose::after { content: ""; display: inline-block; border: 5px solid transparent; border-top-color: currentColor; margin: 0 0 -4px 16px; }
+.panel .choose[aria-expanded=true]::after { transform: rotate(180deg); margin-bottom: 1px; }
+.panel [role=group] { display: flex; flex-wrap: wrap; margin-top: 2px; }
+.panel [role=group] button { margin: 12px 12px 0 0; }
+.panel button[aria-pressed=true] { color: var(--accent); border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+.panel button:disabled { color: #5c5c5c; background: #f3f3f3; border-style: dashed; }
+.notice { color: #9d2b1b; }
+
+.b header, .b main { max-width: 775px; }
+.b header { border-color: #e1d7cb; }
+.b form { border-color: #d7c0b4; border-radius: 28px; }
+.b form button { border-radius: 28px; }
+#progress { margin-top: 20px; }
+.cards a {
+  display: flex;
+  align-items: center;
+  padding: 18px;
+  background: white;
+  box-shadow: 0 2px 5px #65280809;
+  border-radius: 18px;
+  margin-top: 16px;
+}
+.cards .art { width: 145px; margin-right: 24px; height: 125px; font-size: 8.5px; border-radius: 12px; }
+.cards p { font-size: 14px; color: #72605b; }
+.cards span { margin-left: auto; margin-right: 16px; font-weight: 600; color: var(--accent); }
+dialog {
+  position: fixed;
+  background: white;
+  width: min(430px, 92%);
+  max-width: 92%;
+  padding: 30px;
+  border: none;
+  border-radius: 18px;
+  color: inherit;
+}
+dialog::backdrop { background-color: #29170680; }
+dialog h2 { font-size: 26px; }
+.close { float: right; width: 40px; height: 40px; background: #f7f2ed; border-radius: 50%; border: none; font-size: 23px; }
+@media (max-width: 680px) {
+  header { display: block; padding: 12px 0 18px; }
+  .brand { width: max-content; margin: 0 0 14px; }
+  form { width: 100%; }
+  main { padding-top: 20px; }
+  .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
+  .shelf .art { height: 180px; font-size: min(2.8vw, 12px); }
+  .shelf h2 { font-size: 18px; }
+  article { display: block; margin-top: 14px; }
+  article .art { height: 210px; font-size: 14px; margin-bottom: 20px; }
+  article h1 { font-size: 28px; }
+  output { margin: 12px 0 16px; }
+  .cards a { padding: 12px; gap: 12px; display: grid; grid-template-columns: 32% auto; }
+  .cards .art { grid-row: span 2; margin-right: 0; width: 100%; font-size: min(2vw, 8px); }
+  .cards span { margin: 0; }
+  dialog { padding: 20px; }
+  .panel button { padding: 7px 14px; }
+}

@@ -1,0 +1,116 @@
+"""Deterministic, evaluator-side shop fixtures. Never serve a manifest to a client."""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from hashlib import sha256
+
+
+GENERATOR = "shops@1"
+VARIANTS = {
+    "R01": ("base", "M01", "M02", "M03", "M04", "M05", "M07", "M05+M07"),
+    "N02": ("base", "M03", "M06", "M08", "M06+M08"),
+}
+PHASES = ("warm", "measure", "recheck")
+
+
+@dataclass(frozen=True)
+class Offer:
+    spec: str
+    sku: str
+    price: int
+    version: str
+
+
+@dataclass(frozen=True)
+class Product:
+    id: str
+    model: str
+    offers: tuple[Offer, ...]  # In stock, default first. Titles may mention other sizes.
+
+
+@dataclass(frozen=True)
+class Scenario:
+    case: str
+    seed: int
+    variant: str
+    phase: str
+    model: str
+    spec: str
+    catalog: dict[str, tuple[Product, ...]]
+    input_id: str
+    delay_ms: int
+
+    def manifest(self) -> dict:
+        """Return a detached JSON-ready snapshot, including private evaluation data."""
+        return {
+            "generator": GENERATOR, "templates": {"a": "detail@1", "b": "cards@1"},
+            "identity": "guest", "locale": "zh-CN",
+            "case": self.case, "seed": self.seed, "variant": self.variant,
+            "phase": self.phase, "model": self.model, "spec": self.spec,
+            "input_id": self.input_id, "delay_ms": self.delay_ms,
+            "catalog": {
+                site: [
+                    {"id": p.id, "model": p.model, "offers": [asdict(o) for o in p.offers]}
+                    for p in products
+                ]
+                for site, products in self.catalog.items()
+            },
+        }
+
+
+def _key(seed: int, stream: str) -> str:
+    # Separate streams so adding a UI choice never reshuffles data or timing.
+    return sha256(f"{GENERATOR}/{seed}/{stream}".encode()).hexdigest()[:10]
+
+
+def _offer(seed: int, sku: str, spec: str, price: int) -> Offer:
+    version = _key(seed, f"price/{sku}/{price}")
+    return Offer(spec, sku, price, version)
+
+
+def _qingchuan(seed: int, number: int, changed: bool) -> Product:
+    base = 1899 + 300 * (number - 1)
+    return Product(f"R{number}", f"晴川 R{number}", (
+        _offer(seed, f"A-R{number}-E", "增强版", base + 200),
+        _offer(seed, f"A-R{number}-S", "标准版", base - 100 if changed else base),
+    ))
+
+
+def _xinghe(seed: int, site: str, number: int) -> Product:
+    # Identifiers are local. In particular A17 on B cannot prove A17 on A.
+    sku = f"{site.upper()}-T{number}"
+    base = 2599 + 200 * (number - 4)
+    offers = [_offer(seed, f"{sku}-128", "128 GB", base + (50 if site == "a" else 0))]
+    if site == "a" or number == 3:
+        offers.append(_offer(seed, f"{sku}-256", "256 GB", base + (400 if site == "a" else 350)))
+    return Product(f"A{number + 13}", f"星河 T{number}", tuple(offers))
+
+
+def build(case: str, seed: int = 101, variant: str = "base", phase: str = "measure") -> Scenario:
+    """Instantiate a clean trial. Warm-up excludes future objects and changes."""
+    if not isinstance(case, str) or case not in VARIANTS or variant not in VARIANTS[case]:
+        raise ValueError("unknown or unsupported case/variant pair")
+    if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed < 2**63:
+        raise ValueError("seed must be a non-negative 63-bit integer")
+    if phase not in PHASES or (phase == "warm" and variant != "base"):
+        raise ValueError("expected warm (base only), measure or recheck")
+
+    stage = PHASES.index(phase)
+    r = 1 + stage if case == "R01" else 1
+    t = 3 + stage if case == "N02" else 3
+    changes = variant.split("+")
+    # Vary distractors while keeping the published examples and prior objects intact.
+    other = 6 + int(_key(seed, "data/distractor"), 16) % 80
+    phones = [3, other, *range(4, t + 1)]
+    if int(_key(seed, "data/order"), 16) % 2:
+        phones.reverse()
+    models = tuple(_qingchuan(seed, n, n == r and "M01" in changes) for n in range(1, r + 1))
+    catalog = {
+        "a": models + tuple(_xinghe(seed, "a", n) for n in phones),
+        "b": tuple(_xinghe(seed, "b", n) for n in phones),
+    }
+    model, spec = (f"晴川 R{r}", "标准版") if case == "R01" else (f"星河 T{t}", "256 GB")
+    control = "search-" + _key(seed, "ui/new" if "M03" in changes else "ui/original")
+    delay = 800 if seed == 101 else 500 + int(_key(seed, "timing/first"), 16) % 501
+    return Scenario(case, seed, variant, phase, model, spec, catalog, control,
+                    delay if "M07" in changes else 0)

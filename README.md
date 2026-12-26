@@ -4,7 +4,21 @@
 
 面向 AI Agent 的开源自学习浏览器运行时。一次成功的网页操作，应能在新任务中被自动发现、复用和验证。
 
-> **Design stage · 设计阶段**　仓库当前提供设计原则、用例、实验计划生成器、离线评分器与交互原型。浏览器运行时、受控测试站、执行器和独立判分器尚未实现。下文没有生产能力声明或实测性能数字。
+> **Working prototype · 可运行原型**　两个本地模拟商城已经支持从一次查询中自动保留 AX 操作路径、换商品复用、控件更名后重新定位，以及规格不一致时停止比价。当前用脚本模拟主 Agent，仅验证机制。尚未接入真实模型、agent-browser、登录或交易。
+
+## Try it / 先看它如何学会一次查询
+
+在仓库根目录用 Python 3.10+ 运行。仅浏览器诊断需要 Playwright 和 Chromium。
+
+```sh
+python3 -m pip install playwright
+python3 -m playwright install chromium
+python3 -m benchmarks.shops demo
+```
+
+先查晴川 R1，再换成 R2。旧商品仍排在前面，增强版的 2399 元也会在切换规格时短暂保留。系统必须重新读出标准版的 2199 元。接着换到 R3，对比修复前后的经验。最后检查另一家店的低价是否属于同一容量。
+
+用 `python3 -m benchmarks.shops ablate` 跑开关复用策略的配对实验。详见[复现步骤和判读方法](benchmarks/shops/README.md)。这些诊断与 360 条正式评测分开记账。
 
 ## What should work / 第一版要证明什么
 
@@ -16,16 +30,16 @@ PageReflex 提供可用能力、来源条件、结构化定位、会话管理和
 
 | 入口 | 状态 |
 |---|---|
-| [产品边界与十条原则](docs/principles.md) | 已确认 |
+| [产品边界与十一条原则](docs/principles.md) | 已确认 |
 | [登录、接管与人工确认](docs/auth.md) | 方向已确认，组件验收待评审 |
 | [MVP 范围和里程碑](docs/mvp.md) | 已确认 B 方案（核心完整版）与核心门槛，里程碑待评审 |
 | [Benchmark 与判分协议](benchmarks/README.md) | 已确认 B+C+B。均衡目标、分项过线与整批成本检查、学习成本强制报告 |
-| [测试环境设计](docs/benchmark-environment.md) | 3.1 已确认。首批仅自建两座模拟商城，外部环境和真实网站后续独立评测 |
-| [消融实验](docs/ablation.md) · [网页变化生成器](docs/web-variation.md) | 待评审。按策略验证收益，模拟商城改版并复查修复效果 |
+| [测试环境设计](docs/benchmark-environment.md) | 3.1、3.2 已确认。首批仅自建两座模拟商城，外部环境和真实网站后续独立评测 |
+| [消融实验](docs/ablation.md) · [网页变化生成器](docs/web-variation.md) | 已确认。八种单项变化，两种组合变化，另测修复前后的经验 |
 | [24 个合成场景](benchmarks/cases.json) | 用例定义，包含评测答案，禁止发送给被测模型 |
 | [人工确认示例](examples/confirm.html) | 本地浏览器打开，离线模拟，自定义 A2UI 1.0 组件子集 |
 
-## Quick start / 检查评测工具
+## Offline checks / 检查评测工具
 
 Python 3.10+，仅使用标准库。在仓库根目录执行以下命令。
 
