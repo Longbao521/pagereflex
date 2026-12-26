@@ -52,6 +52,8 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(p.choose("选择晴川 R2", ["晴川 R1", "晴川 R2"]), 1)
         self.reply["choices"][0]["message"]["content"] = "选择规格"
         self.assertEqual(p.choose("打开规格", ["选择规格", "返回"]), 0)
+        self.assertEqual(p.last_choices, ["选择规格", "返回"])
+        self.assertEqual(p.last_selection, "选择规格")
         path, headers, payload = self.received[-1]
         self.assertEqual(path, "/v1/chat/completions")
         self.assertNotIn("Authorization", headers)
@@ -81,6 +83,7 @@ class PlannerTests(unittest.TestCase):
             self.reply["choices"][0]["message"]["content"] = value
             with self.subTest(value=value), self.assertRaises(ValueError):
                 self.planner.choose("选择", ["A", "B"])
+        self.assertIsNone(self.planner.last_selection)
         self.assertEqual(self.planner.tokens, 25 * len(invalid))
         self.assertEqual(len(self.received), len(invalid))
         self.assertTrue(self.planner.usage_complete)

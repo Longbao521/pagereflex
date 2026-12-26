@@ -32,6 +32,8 @@ class Planner:
         self.calls = self.prompt_tokens = self.completion_tokens = 0
         self.elapsed_ms = 0.0
         self.usage_complete = True
+        self.last_choices = []
+        self.last_selection = None
 
     @property
     def tokens(self) -> int:
@@ -64,6 +66,8 @@ class Planner:
 
     def choose(self, goal: str, choices: list[str]) -> int:
         """Resolve an exact visible label to its unique, zero-based index."""
+        self.last_choices = []
+        self.last_selection = None
         if (not isinstance(choices, list) or not 1 <= len(choices) <= 9
                 or any(not isinstance(s, str) or not s.strip() for s in [goal, *choices])):
             raise ValueError("expected a goal and one to nine visible labels")
@@ -75,6 +79,7 @@ class Planner:
                 {"role": "user", "content": f"按钮列表：{options}\n用户需求：{goal}\n要点击的按钮是"},
             ],
         }
+        self.last_choices = choices.copy()
         self.calls += 1
         start = time.monotonic()
         try:
@@ -95,4 +100,5 @@ class Planner:
             raise ValueError("incomplete model choice")
         if not isinstance(text, str) or choices.count(text.strip()) != 1:
             raise ValueError("expected one unique visible label from the model")
-        return choices.index(text.strip())
+        self.last_selection = text.strip()
+        return choices.index(self.last_selection)

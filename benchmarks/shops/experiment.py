@@ -55,6 +55,7 @@ def trial(pw, shops, args, fixture, arm, initial, control=None):
                             .filter(b => b.getClientRects().length).map(b => b.innerText.trim()),
                           clicks: window.openedPanels
                         })""")
+                        disclosures.update(choices=planner.last_choices, selected=planner.last_selection)
                 probes[site] = observe(page, site, fixture.spec, shops.record)
                 probes[site]["search"] = search
                 traces[site] = {k: data[k] for k in ("hits", "mode", "drift_at")}
@@ -174,11 +175,19 @@ def disclosure_report(rows):
         else:
             # Model accuracy is a measurement. Reject unmetered runs or false successes.
             valid &= row["model_calls"] == 1 and not row["initial_paths"]
+            valid &= evidence.get("choices") == ["搜索", *expected]
+            selection = evidence.get("selected")
             if row["ok"]:
-                valid &= clicks == ["选择规格"]
+                valid &= clicks == ["选择规格"] and selection == "选择规格"
             else:
-                valid &= (not row["recipes"] and not row["answer"]["offers"]
-                          and clicks in ([], ["查看配送"]))
+                reason = row["verdict"]["reason"]
+                rejected = (
+                    (selection == "查看配送" and clicks == ["查看配送"] and reason == "missing control")
+                    or (selection == "搜索" and clicks == [] and reason == "choice outside read-only policy")
+                    or (selection is None and clicks == [] and reason in (
+                        "incomplete model choice", "expected one unique visible label from the model"))
+                )
+                valid &= rejected and not row["recipes"] and not row["answer"]["offers"]
     valid &= len(seen) == len({r["seed"] for r in rows}) * len(expected_keys)
     return dict(groups=groups, mechanism_verified=bool(rows) and valid)
 

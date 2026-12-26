@@ -51,13 +51,17 @@ class ExperimentTests(unittest.TestCase):
 
     def test_disclosures_keep_failed_lookups_and_detect_missing_or_wrong_actions(self):
         def example(arm, order, ok, clicks, calls):
+            labels = (["查看配送", "选择规格"] if order == "delivery-first@1"
+                      else ["选择规格", "查看配送"])
+            reason = "missing control" if calls else "no unique disclosure button"
             return self.row(arm, ok=ok, phase="warm" if order == "detail@1" else "measure",
-                            manifest={"templates":{"a":order}}, model_calls=calls,
-                            verdict={"reason": "verified" if ok else "no unique disclosure button"},
+                            manifest={"templates": {"a": order}}, model_calls=calls,
+                            verdict={"reason": "verified" if ok else reason},
                             initial_paths=int(arm == "auto" and order != "detail@1"),
-                            recipes={}, answer={"offers":[]}, paths={"a":{"mode":"reused"}},
-                            disclosures={"clicks":clicks, "labels": ["查看配送", "选择规格"]
-                                         if order == "delivery-first@1" else ["选择规格", "查看配送"]})
+                            recipes={}, answer={"offers": []}, paths={"a": {"mode": "reused"}},
+                            disclosures={"clicks": clicks, "labels": labels,
+                                         "choices": ["搜索", *labels] if calls else [],
+                                         "selected": clicks[0] if calls else None})
 
         rows = [example("auto", "detail@1", True, [], 0)]
         for order in ("delivery-first@1", "delivery-last@1"):
@@ -69,5 +73,11 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(result["groups"]["auto_empty"]["verified"], 0)
         self.assertFalse(disclosure_report(rows[:-1])["mechanism_verified"])
         self.assertFalse(disclosure_report(rows + [rows[-1]])["mechanism_verified"])
+        rows[3]["verdict"]["reason"] = "invalid host message"
+        self.assertFalse(disclosure_report(rows)["mechanism_verified"])
+        rows[3]["verdict"]["reason"] = "missing control"
+        rows[3]["disclosures"]["choices"].reverse()
+        self.assertFalse(disclosure_report(rows)["mechanism_verified"])
+        rows[3]["disclosures"]["choices"].reverse()
         rows[1]["disclosures"]["clicks"] = ["查看配送", "选择规格"]
         self.assertFalse(disclosure_report(rows)["mechanism_verified"])
