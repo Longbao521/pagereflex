@@ -1,8 +1,9 @@
 """Counterexamples for observed-change checks and mechanism reporting."""
 from copy import deepcopy
 import unittest
+from unittest.mock import Mock, call
 
-from benchmarks.shops.observe import validate
+from benchmarks.shops.observe import instrument, validate
 from benchmarks.shops.runner import summary
 from benchmarks.shops.scenario import build
 
@@ -16,6 +17,19 @@ def observations(scenario):
 
 
 class ObservationTests(unittest.TestCase):
+    def test_enable_observer_session_before_navigation(self):
+        session = Mock()
+        instrument(session)
+        self.assertEqual(session.send.call_args_list[0], call("Page.enable", {}))
+        self.assertEqual(session.send.call_args_list[1].args[0], "Page.addScriptToEvaluateOnNewDocument")
+
+    def test_missing_timeline_is_an_environment_fault(self):
+        sc = build("R01", variant="M07")
+        probes = observations(sc)
+        for timeline in ({}, {"timeline": None}, {"timeline": []}):
+            probes["a"].update(timeline)
+            self.assertIn("stale-to-current transition", validate(sc, probes, [], probes))
+
     def test_stale_transition_requires_correct_old_and_new_versions(self):
         sc = build("R01", variant="M07")
         base = observations(sc)

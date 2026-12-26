@@ -13,10 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Check the score plan and run unit tests
@@ -29,5 +29,5 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Exercise both stores and recheck learned repairs
         run: python -m benchmarks.shops demo
-      - name: Check the paired experiment on one seed
-        run: python -m benchmarks.shops ablate --seeds 101
+      - name: Run the five-seed paired experiment
+        run: python -m benchmarks.shops ablate

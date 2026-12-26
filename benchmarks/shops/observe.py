@@ -8,7 +8,9 @@ from pagereflex.paths import Stop
 
 
 def instrument(session):
-    # Executed in each new document before the application, including after navigation.
+    # Playwright and this observer have separate CDP sessions. Enable Page on ours
+    # before registering the initialization script, including for later navigations.
+    session.send("Page.enable", {})
     session.send("Page.addScriptToEvaluateOnNewDocument", {"source": """
       window.shopEvents = [];
       window.capacitySteps = [];
@@ -55,7 +57,7 @@ def observe(page: AXPage, site: str, requested: str, record) -> dict:
                 version:read('.version'), available:buttons.filter(b => !b.disabled).map(b => b.innerText),
                 selected:buttons.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.innerText),
                 disabled, picker:panel.querySelector('.choose').innerText,
-                extra:window.capacitySteps, timeline:window.shopEvents};
+                extra:window.capacitySteps ?? null, timeline:window.shopEvents ?? null};
     })()""")
     if not result:
         raise Stop("missing visible evidence")
@@ -82,7 +84,7 @@ def validate(scenario, probes, events, control):
         errors.append("input id")
     if search["direct"] == ("M04" in changes):
         errors.append("input nesting")
-    x, y, w, h = before["rect"]
+    _, y, _, h = before["rect"]
     moved = search["rect"][1] > y + h
     if ("M02" in changes and (not moved or not search["old_point_clear"])) or (
             "M02" not in changes and search["rect"] != before["rect"]):
@@ -103,7 +105,7 @@ def validate(scenario, probes, events, control):
         if b["disabled"] != (["256 GB · 缺货"] if "M08" in changes else []):
             errors.append("stock display")
     if "M07" in changes:
-        timeline = a["timeline"]
+        timeline = a.get("timeline") or []
         target = next(p for p in scenario.catalog["a"] if p.model == scenario.model)
         old = target.offers[0]
         requests = [e for e in events if e["site"] == "a" and e["event"] == "quote_served"
