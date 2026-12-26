@@ -18,7 +18,7 @@ PageReflex 提供可用能力、来源条件、结构化定位、会话管理和
 |---|---|
 | [产品边界与十条原则](docs/principles.md) | 已确认 |
 | [登录、接管与人工确认](docs/auth.md) | 方向已确认，组件验收待评审 |
-| [MVP 范围和里程碑](docs/mvp.md) | 待评审 |
+| [MVP 范围和里程碑](docs/mvp.md) | 已确认 B 方案（核心完整版），量化门槛和里程碑待评审 |
 | [Benchmark 与判分协议](benchmarks/README.md) | 待评审 |
 | [24 个合成场景](benchmarks/cases.json) | 用例定义，包含评测答案，禁止发送给被测模型 |
 | [人工确认示例](examples/confirm.html) | 本地浏览器打开，离线模拟，自定义 A2UI 1.0 组件子集 |
