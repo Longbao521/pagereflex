@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 
 from pagereflex.ax import AXPage, BrowserError
 from pagereflex.paths import Stop
@@ -28,12 +29,30 @@ DETAIL = """(() => {
     const ready = visible(out) && out.getAttribute('aria-busy') === 'false';
     return {
         model:heading.innerText.trim(), url:location.href,
+        expanders:[...panel.querySelectorAll('button[aria-expanded=false]:enabled')]
+            .filter(visible).map(b => b.innerText.trim()),
         options:visible(group) ? enabled.map(b => b.innerText.trim()) : null,
         selected:enabled.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.innerText.trim()),
         quote:ready ? {price:Number(read('.amount')), spec:read('.spec'),
                        sku:read('.sku'),version:read('.version')} : null
     };
 })()"""
+
+
+def _debug_port(profile):
+    # Playwright connects via a pipe. Its tab may already exist while Chromium
+    # is still starting its separate TCP listener for agent-browser.
+    path = Path(profile) / "DevToolsActivePort"
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        try:
+            lines = path.read_text(encoding="ascii").splitlines()
+        except FileNotFoundError:
+            lines = []
+        if len(lines) >= 2 and lines[0].isdigit() and 0 < int(lines[0]) <= 65535:
+            return int(lines[0])
+        time.sleep(0.025)
+    raise BrowserError("Chrome debugging port unavailable")
 
 
 @contextmanager
@@ -55,7 +74,7 @@ def browser(pw, origin, backend):
             instrument(session)
             driver_context = nullcontext(None)
             if backend == "agent-browser":
-                port = int((Path(profile) / "DevToolsActivePort").read_text().splitlines()[0])
+                port = _debug_port(profile)
                 driver_context = AgentBrowser(port)
             with driver_context as driver:
                 if driver:
@@ -77,11 +96,12 @@ def _wait(page, step, model):
         page.wait_for("document.querySelector('output')?.getAttribute('aria-busy') === 'false'")
 
 
-def run(binary, page, driver, model, spec, prior, disabled, planner):
+def run(binary, page, driver, model, spec, prior, arm, planner):
     """One operation per message. Drop all refs immediately after dispatch."""
     job = dict(scope=dict(workspace="shops", identity="guest", origin=page.origin,
                           capability="public-quote"),
-               model=model, spec=spec, prior=prior, disable_reuse=disabled)
+               model=model, spec=spec, prior=prior, disable_reuse=arm == "off",
+               structural_only=arm == "structure")
     child = subprocess.Popen([str(binary)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              env={}, encoding="utf-8")
     nodes = {}

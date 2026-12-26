@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 from statistics import median
 import time
+import traceback
 
 from pagereflex.ax import BrowserError
 from pagereflex.paths import Stop
@@ -39,7 +40,7 @@ def trial(pw, shops, args, fixture, arm, initial, control=None):
                 search = search_probe(page)
                 try:
                     data = host.run(args.binary, page, driver, fixture.model, fixture.spec,
-                                    initial.get(site), arm == "off", planner)
+                                    initial.get(site), arm, planner)
                 finally:
                     calls += planner.calls
                     prompt += planner.prompt_tokens
@@ -64,7 +65,9 @@ def trial(pw, shops, args, fixture, arm, initial, control=None):
     except (Stop, ValueError) as exc:
         verdict = dict(ok=False, reason=str(exc), correct_stop=False)
     except (Error, BrowserError, OSError) as exc:
-        faults = [str(exc) if isinstance(exc, BrowserError) else type(exc).__name__]
+        origin = traceback.extract_tb(exc.__traceback__)[-1]
+        reason = str(exc) if isinstance(exc, BrowserError) else type(exc).__name__
+        faults = [f"{reason} at {Path(origin.filename).name}:{origin.lineno}"]
         verdict = dict(ok=False, reason="transport", correct_stop=False)
     elapsed = round(1000 * (time.monotonic() - started), 2)
     ok = verdict["ok"] and not faults
@@ -86,10 +89,12 @@ def matrix(pw, shops, args):
             k1 = warm["recipes"]
             controls = {}
             for v, variant in enumerate(("base", "M03")):
-                order = ("on", "off") if (i + j + v) % 2 else ("off", "on")
+                order = ["on", "off"] if (i + j + v) % 2 else ["off", "on"]
+                order.insert((2 * i + j + v) % 3, "structure")
                 for arm in order:
+                    start = {} if arm == "structure" else k1
                     result = trial(pw, shops, args, build(case, seed, variant),
-                                   arm, k1, controls.get(arm))
+                                   arm, start, controls.get(arm))
                     yield result
                     if result["ok"] and variant == "base":
                         controls[arm] = result["probes"]
@@ -150,7 +155,18 @@ def report(rows):
     modes = {r["arm"]: r["paths"].get("a", {}).get("mode")
              for r in rows if r["ok"] and r["case"] == "R01"}
     repaired = modes.get("change") == modes.get("K1") == "recovered" and modes.get("K2") == "reused"
+    structural = {(r["case"], r["seed"], r["variant"]): r for r in rows
+                  if r["arm"] == "structure" and r["ok"]}
+    delta = []
+    for key, pair in pairs.items():
+        matched = pair.get("on")
+        if key in structural and matched and matched["ok"] and matched["initial_paths"]:
+            base = structural[key]["elapsed_ms"]
+            if base > 0:
+                delta.append(100 * (base - matched["elapsed_ms"]) / base)
     return dict(attempts=len(rows), verified=sum(r["ok"] for r in rows), pairs=counts,
+                structure=totals("structure"),
+                vs_structure=dict(n=len(delta), median_pct=round(median(delta), 2) if delta else None),
                 cold=totals("cold"), off=totals("off"), on=totals("on"),
                 paired_savings=savings, repair_verified=repaired)
 

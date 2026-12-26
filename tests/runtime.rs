@@ -84,6 +84,7 @@ impl Host for Shop {
 
     fn view(&mut self) -> Result<View> {
         let mut view = self.detail.clone();
+        view["expanders"] = json!([self.picker]);
         if self.actions.len() < 4 + usize::from(self.extra) {
             view["options"] = Value::Null;
         }
@@ -130,7 +131,7 @@ fn recheck_isolates_old_and_repaired_paths_on_another_object() {
         host.picker = "切换版本";
         let result = host.run().unwrap();
         assert_eq!((result.mode, result.hits, host.calls), (mode, hits, calls));
-        assert_eq!(host.actions[3], Step::SwitchVersion);
+        assert_eq!(host.actions[3], Step::OpenOptions);
     }
 }
 
@@ -209,4 +210,30 @@ fn untrusted_choices_and_injected_steps_cannot_dispatch_writes() {
     let mut host = Shop::new("R2", warm());
     host.job["prior"]["steps"][3] = json!("pay");
     assert!(serde_json::from_value::<Job>(host.job).is_err());
+}
+
+#[test]
+fn unseen_labels_are_learned_and_are_not_permissions() {
+    let mut host = Shop::new("R1", Value::Null);
+    host.picker = "查看款型";
+    let mut path = json!(host.run().unwrap().candidate);
+    assert_eq!(path["picker"], host.picker);
+    let mut next = Shop::new("R2", path.clone());
+    next.picker = host.picker;
+    assert_eq!(next.run().unwrap().mode, "reused");
+    assert_eq!(next.calls, 0);
+    path["picker"] = json!("立即付款");
+    let mut poisoned = Shop::new("R3", path);
+    poisoned.choice = 0;
+    assert!(poisoned.run().is_err());
+    assert_eq!(poisoned.actions.len(), 3);
+}
+
+#[test]
+fn structural_control_skips_the_model_without_using_any_history() {
+    let mut shop = Shop::new("R2", warm());
+    shop.job["structural_only"] = json!(true);
+    let out = shop.run().unwrap();
+    assert_eq!((shop.calls, out.hits), (0, 0));
+    assert!(out.offer.is_some());
 }

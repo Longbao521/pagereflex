@@ -21,8 +21,7 @@ pub enum Step {
     FillModel,
     Search,
     OpenModel,
-    ChooseSpec,
-    SwitchVersion,
+    OpenOptions,
     ChooseCapacity,
     SelectSpec,
 }
@@ -32,6 +31,7 @@ pub enum Step {
 pub struct Recipe {
     scope: Scope,
     steps: Vec<Step>,
+    picker: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -43,6 +43,8 @@ pub struct Job {
     prior: Option<Recipe>,
     #[serde(default)]
     disable_reuse: bool,
+    #[serde(default)]
+    structural_only: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -66,6 +68,7 @@ pub struct Quote {
 pub struct View {
     pub url: String,
     pub model: String,
+    pub expanders: Vec<String>,
     pub options: Option<Vec<String>>,
     pub selected: Vec<String>,
     pub quote: Option<Quote>,
@@ -91,14 +94,13 @@ pub trait Host {
 }
 
 impl Step {
-    fn locator<'a>(&self, job: &'a Job) -> (&'static str, &'a str) {
+    fn locator<'a>(&self, job: &'a Job, picker: &'a str) -> (&'static str, &'a str) {
         use Step::*;
         match self {
             FillModel => ("searchbox", "搜索商品"),
             Search => ("button", "搜索"),
             OpenModel => ("link", &job.model),
-            ChooseSpec => ("button", "选择规格"),
-            SwitchVersion => ("button", "切换版本"),
+            OpenOptions => ("button", picker),
             ChooseCapacity => ("button", "选择容量"),
             SelectSpec => ("button", &job.spec),
         }
@@ -116,7 +118,7 @@ fn unique<'a>(nodes: &'a [Control], target: (&str, &str)) -> Result<&'a str> {
     Ok(&first.id)
 }
 
-fn picker(host: &mut impl Host, nodes: &[Control]) -> Result<Step> {
+fn picker<'a>(host: &mut impl Host, nodes: &'a [Control]) -> Result<&'a str> {
     let names: Vec<_> = nodes
         .iter()
         .filter(|n| n.role == "button" && !n.name.is_empty())
@@ -131,16 +133,22 @@ fn picker(host: &mut impl Host, nodes: &[Control]) -> Result<Step> {
             *names.get(index).ok_or("invalid choice")?
         }
     };
-    match label {
-        "选择规格" => Ok(Step::ChooseSpec),
-        "切换版本" => Ok(Step::SwitchVersion),
-        _ => Err("choice outside read-only policy"),
-    }
+    Ok(label)
+}
+
+// A prediction is not permission. The host identifies the visible read-only
+// disclosure buttons in the local product panel, separately from the AX list.
+fn permitted_label(label: &str, expanders: &[String]) -> bool {
+    !label.is_empty()
+        && label.chars().count() <= 32
+        && label.chars().all(|c| c.is_alphabetic() || c == ' ')
+        && expanders.iter().filter(|name| *name == label).count() == 1
 }
 
 struct Walk<'a> {
     job: &'a Job,
-    prior: Option<&'a [Step]>,
+    prior: Option<&'a Recipe>,
+    picker: String,
     steps: Vec<Step>,
     drift: Option<usize>,
     hits: usize,
@@ -148,26 +156,34 @@ struct Walk<'a> {
 
 impl Walk<'_> {
     /// Match the current object's controls anew. Never retry a dispatched action.
-    fn perform(&mut self, host: &mut impl Host, permitted: &[Step]) -> Result<()> {
+    fn perform(&mut self, host: &mut impl Host, step: Step, expanders: &[String]) -> Result<()> {
         let nodes = host.controls()?;
-        let cached = self
-            .prior
-            .and_then(|p| p.get(self.steps.len()))
-            .filter(|s| permitted.contains(s))
-            .filter(|s| unique(&nodes, s.locator(self.job)).is_ok());
-        let step = if let Some(step) = cached {
+        let cache_hit = self.prior.is_some_and(|p| {
+            p.steps.get(self.steps.len()) == Some(&step)
+                && (step != Step::OpenOptions || permitted_label(&p.picker, expanders))
+                && unique(&nodes, step.locator(self.job, &p.picker)).is_ok()
+        });
+        if cache_hit {
             self.hits += 1;
-            *step
-        } else {
-            if self.prior.take().is_some() {
-                self.drift = Some(self.steps.len());
+        } else if self.prior.take().is_some() {
+            // An invalid prefix also invalidates its remaining steps.
+            self.drift = Some(self.steps.len());
+        }
+        if step == Step::OpenOptions {
+            let label = match self.prior {
+                Some(path) => &path.picker,
+                None if self.job.structural_only => match expanders {
+                    [one] => one,
+                    _ => return Err("no unique disclosure button"),
+                },
+                None => picker(host, &nodes)?,
+            };
+            if !permitted_label(label, expanders) {
+                return Err("choice outside read-only policy");
             }
-            match permitted {
-                [single] => *single,
-                _ => picker(host, &nodes)?,
-            }
-        };
-        let id = unique(&nodes, step.locator(self.job))?;
+            self.picker = label.to_owned();
+        }
+        let id = unique(&nodes, step.locator(self.job, &self.picker))?;
         let text = (step == Step::FillModel).then_some(self.job.model.as_str());
         host.act(id, step, text)?;
         self.steps.push(step);
@@ -204,26 +220,26 @@ pub fn lookup(job: Job, host: &mut impl Host) -> Result<Outcome> {
     let prior = job
         .prior
         .as_ref()
-        .filter(|p| !job.disable_reuse && p.scope == job.scope)
-        .map(|p| p.steps.as_slice());
+        .filter(|p| !job.disable_reuse && !job.structural_only && p.scope == job.scope);
     let mut walk = Walk {
         job: &job,
         prior,
+        picker: String::new(),
         steps: vec![],
         hits: 0,
         drift: None,
     };
     for step in [FillModel, Search, OpenModel] {
-        walk.perform(host, &[step])?;
+        walk.perform(host, step, &[])?;
     }
     let detail = host.view()?;
     job.check(&detail, None)?;
     let url = detail.url;
-    walk.perform(host, &[ChooseSpec, SwitchVersion])?;
+    walk.perform(host, OpenOptions, &detail.expanders)?;
     let mut view = host.view()?;
     job.check(&view, Some(&url))?;
     if view.options.is_none() {
-        walk.perform(host, &[ChooseCapacity])?;
+        walk.perform(host, ChooseCapacity, &[])?;
         view = host.view()?;
         job.check(&view, Some(&url))?;
     }
@@ -237,7 +253,7 @@ pub fn lookup(job: Job, host: &mut impl Host) -> Result<Outcome> {
         return Err("missing or ambiguous options");
     }
     let offer = if options.contains(&job.spec) {
-        walk.perform(host, &[SelectSpec])?;
+        walk.perform(host, SelectSpec, &[])?;
         let final_view = host.view()?;
         job.check(&final_view, Some(&url))?;
         let q = final_view.quote.ok_or("quote not ready")?;
@@ -266,6 +282,7 @@ pub fn lookup(job: Job, host: &mut impl Host) -> Result<Outcome> {
     let candidate = offer.as_ref().map(|_| Recipe {
         scope: job.scope.clone(),
         steps: walk.steps,
+        picker: walk.picker,
     });
     Ok(Outcome {
         url,
