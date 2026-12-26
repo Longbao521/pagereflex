@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>PageReflex 识途 · 人工确认实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f4;color:#142c32;font:15px/1.65 system-ui,"Noto Sans CJK SC",sans-serif;--g:#096c60;--m:#52686c;--l:#dce4e3;--w:#985114}
+main,header{width:min(1040px,92%);margin:auto}header{padding:22px 0;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #d0dddb}header b{font-size:21px;letter-spacing:-.8px;display:flex;align-items:center;gap:9px}header span,small{color:var(--m);font-size:13px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4.4vw,38px);line-height:1.33;letter-spacing:-1px;margin:30px 0 10px}p{color:var(--m)}button,summary{cursor:pointer;font:inherit}button{font-weight:600;line-height:1.5;min-height:44px;border:1px solid transparent;border-radius:10px;padding:10px 17px;color:#24494b;background:#fff;transition:background .15s}button:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid #178778;outline-offset:3px}button:hover{background:#e2efec}
+nav{margin:23px 0 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+nav button{background:#e4eae9;color:#40595c}nav button[aria-pressed=true]{background:#16393e;color:white}nav .reset{background:transparent;margin-left:auto;color:var(--m);font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(290px,1fr);gap:18px;align-items:start}
+section,aside,details{background:#fff;border:1px solid var(--l);border-radius:18px;overflow:hidden}section{box-shadow:0 6px 20px #16393e06}.topline,.controls,.pair,.trace,.flex{display:flex;align-items:center;justify-content:space-between;gap:10px}.topline{padding:16px 24px;border-bottom:1px solid #e9eeed;font-size:13px;color:var(--m)}.pill{font-size:13px;font-weight:600;border-radius:100px;background:#e4f5ee;color:#086252;padding:4px 12px;display:inline-flex;align-items:center;gap:7px}.pill:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}.wait{background:#fff1d9;color:#864911}
+.card{padding:24px 26px 26px}h2{margin-bottom:10px;font-size:24px;line-height:1.4}h3{font-size:17px}.data{background:#f5f8f7;border-radius:12px;margin-top:19px;padding:7px 17px}.pair{padding:10px 0;border-bottom:1px solid #e4ebea;align-items:flex-start;font-size:14px}.pair:last-child{border-bottom:none}.pair span{color:var(--m);flex-shrink:0}.pair b{font-weight:600;text-align:right;overflow-wrap:anywhere}
+.note{color:#315f59;font-size:14px;border-left:3px solid #8ec7b8;padding-left:12px;margin-top:18px}.note.gold{color:#81471a;border-color:#efbc72}.controls{align-items:stretch;justify-content:flex-start;flex-wrap:wrap;margin-top:22px}.controls button{border:1px solid #cddbd8;font-size:14px}.controls .primary{background:var(--g);color:#fff;border-color:var(--g)}.controls .primary:hover{background:#045449}.controls .danger{background:#8c4618;color:white;border-color:#8c4618}
+aside{padding:22px}.metric{background:#16393e;color:white;border-radius:12px;margin:16px 0;padding:17px 18px}.metric .flex{align-items:end;justify-content:flex-start;gap:14px}.metric strong{font-size:36px;line-height:1.3;font-weight:550;letter-spacing:-1px;color:#b1f0db}.metric p{font-size:13px;color:#d4e7e6}.metric b{font-size:14px;padding-bottom:4px;font-weight:500}
+.trace{padding:10px 0;font-size:14px;align-items:flex-start;justify-content:flex-start;gap:10px}.idx{font:600 12px/23px system-ui;color:var(--g);background:#e8f3ee;border-radius:50%;text-align:center;min-width:23px;height:23px}.trace b{font-weight:600}.trace p{font-size:13px;margin-top:2px}
+label{display:block;margin-top:15px;font-size:13px;color:var(--m);font-weight:600}select{font:inherit;font-weight:500;padding:9px 10px;width:100%;margin-top:6px;background:white;border:1px solid #b8cdca;border-radius:8px;color:#153a3d;min-height:44px}details{margin:18px 0;border-radius:12px}summary{padding:15px 20px;font-weight:600;font-size:14px}details p{padding:0 20px 10px;font-size:13px}pre{font:12px/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:18px;background:#15363b;color:#d3f3e7;max-height:340px;overflow:auto}footer{font-size:13px;color:#50686c;margin:10px 0 30px}svg{flex-shrink:0} [hidden]{display:none!important}
+@media(max-width:760px){.grid{grid-template-columns:100%}header{padding:15px 0}header b{font-size:18px}header span{font-size:12px}nav{gap:6px}nav button,nav .reset{font-size:13px;padding:8px}h1{margin-top:22px}h2{font-size:21px}.card,.topline,aside{padding:17px}.controls{gap:8px}.controls button{flex-grow:1}.metric{margin:12px 0}.pair{gap:15px}.topline{padding-block:13px}}
+@media(max-width:400px){nav{display:grid;grid-template-columns:1fr 1fr 1fr auto}nav button,nav .reset{padding:7px 4px;font-size:12px}}
+.controls{gap:0;margin:-5px;margin-top:17px}.controls button{margin:5px}.pill{gap:0}.pill:before{margin-right:7px}header b{gap:0}header svg{margin-right:9px}.metric .flex{gap:0}.metric b{margin-left:12px}@media(min-width:401px){nav{gap:0}nav button[data-scene]{margin-right:8px}}@media(min-width:401px) and (max-width:520px){nav button[data-scene]{margin-right:5px}}
+</style>
+</head>
+<body>
+<header><b><svg width="31" height="33" viewBox="0 0 32 34" aria-hidden="true"><path fill="#0c7161" d="M4 1h18a8 8 0 0 1 8 8v8a8 8 0 0 1-8 8H12l-8 8z"/><path fill="none" stroke="#d6fff0" d="M11 21V11a4 4 0 1 1 4 4h-4" stroke-width="3.5" stroke-linecap="round"/></svg>PageReflex 识途</b><span>交互原型　/　离线模拟</span></header>
+<main>
+<h1>只在需要你时，停下来。</h1><p>切换三个独立场景，体验登录复用、人工接管和一次性授权。所有账号、价格和执行结果均为虚构。</p>
+<nav aria-label="场景"><button data-scene="member">合并登录</button><button data-scene="public">公开比价</button><button data-scene="order">确认订单</button><button class="reset" id="reset">↻ 重置</button></nav>
+<div class="grid">
+<section aria-label="确认卡片" aria-live="polite"><div class="topline"><span id="flag" class="pill"></span><span id="step"></span></div><div class="card"><h2 id="title"></h2><p id="body"></p><div class="data" id="data"></div><div class="note" id="note"></div><div id="controls" class="controls"></div></div></section>
+<aside><h3>浏览器在做什么</h3><div class="metric"><div class="flex"><strong id="big"></strong><b id="unit"></b></div><p id="caption"></p></div><div id="steps"></div>
+<label id="inject" hidden>模拟提交前后的变化<select id="fault"><option value="same">金额不变，模拟成功</option><option value="price">提交前涨价 ¥100</option><option value="timeout">提交后回执丢失</option><option value="expiry">执行前授权已过期</option></select></label></aside>
+</div>
+<details><summary>查看 A2UI 1.0 消息与最近一次回传</summary><p>原型只实现本地自定义目录中的确认卡和按钮。回传的是请求标识和选择，授权状态由模拟宿主另行判断。此处未连接 MCP 服务或真实授权系统。</p><pre id="wire"></pre></details>
+<footer>示例站点使用 .example 域名。本页不会打开外部网页、收集登录信息、下单或支付。示例数字仅说明模拟路径，不代表真实网站表现。</footer>
+</main>
+<script>
+"use strict";
+if(!Element.prototype.replaceChildren){Element.prototype.replaceChildren=function(...nodes){this.textContent="";this.append(...nodes)}}
+const $=id=>document.getElementById(id);
+const make=(tag,txt,cls)=>{const n=document.createElement(tag);n.textContent=txt;if(cls)n.className=cls;return n};
+const tabs=[...document.querySelectorAll("[data-scene]")];
+let scene,phase,amount,rev=0,request,delivery,last,attempts=0,why="",result="";
+const labels={public:"比价任务",member:"会员查询",order:"独立下单任务"};
+const catalog="example.pagereflex:decisions-v1";
+function launch(s){scene=s;phase=s==="member"?"ask":s==="order"?"review":"public";amount=2399;last=null;attempts=0;why="";result="";$("fault").value="same";tabs.forEach(t=>t.setAttribute("aria-pressed",t.dataset.scene===scene));update()}
+function details(){
+ let n=[],m=[],f=[],c=[],t="",d="",tip="",flag="",gold=false;
+ if(scene==="member"){
+   m=["3 → 1","次登录提示","同一工作区、账号、站点和验证要求"];
+   n=[["独立查询继续","商城 B 已取得公开报价 ¥2,499。"],["合并登录请求","商城 A 的 3 条只读查询等待同一身份。"],["分别复核权限","登录后，每条查询仍须核实可见性。"]];
+   f=[["站点","商城 A · shop-a.example"],["指定账号","个人 · 尾号 68"],["等待查询","会员价、专享券、会员运费"]];
+   if(phase==="ask"){
+     flag="需要登录";gold=true;t="一次登录，继续三项查询";d="商城 A 的个人账号已过期。你可以接管当前标签页，或只看公开价格。";tip="本次仅查询会员权益。登录不会授权购买，也不会影响商城 B。";
+     c=[["handoff","接管商城 A（模拟）","primary"],["skip","仅看公开价"],["stop","取消会员查询"]];
+   }else if(phase==="handoff"){
+     flag="人工接管中";gold=true;t="请在原站完成验证";d="模拟进入原标签页。此会话的自动操作、页面采集和录制已暂停。请选择一个模拟结果。";tip=why||"真实环境下，密码、短信码和扫码验证均在原站完成。浏览器只检查交回后的状态。";
+     c=[["correct","模拟账号匹配并交回","primary"],["wrong","模拟登录错账号"],["skip","放弃登录"]];
+   }else if(phase==="mismatch"){
+     flag="身份不符";gold=true;t="当前是工作账号，查询已暂停";d="预期个人账号尾号 68，实际为工作账号尾号 21。没有读取工作账号的会员信息。";tip="账号不一致不能沿用原任务授权。";c=[["handoff","重新接管（模拟）","primary"],["skip","仅看公开价"]];
+   }else if(phase==="done"){
+     flag="只读查询完成";t="两项已核实，一项不可用";d="账号已匹配，三条查询分别恢复。专享券入口要求额外资格，系统没有再次要求登录。";
+     f=[["商城 A · 会员价","¥2,399"],["商城 A · 运费","¥0"],["商城 A · 专享券","资格不足，未计入"],["商城 B · 公开价","¥2,499"]];
+     tip="只复用登录结果。会员价和公开价适用条件不同，已分开标注。";c=[["again","再查一次会员价","primary"]];
+   }else if(phase==="reuse"){
+     flag="已复用会话";t="已重新读取会员价";d="在现有任务授权范围内，复查当前账号及报价，无须再次登录。";f=[["账号","个人 · 尾号 68"],["本次会员价","¥2,399"],["新增登录提示","0 次"]];tip="沿用有效会话，价格重新读取。";m=["0","新增登录提示","同一运行会话，服务端仍认可该身份"];
+   }else{
+     flag=phase==="stop"?"会员查询已取消":"已采用公开价";t="只保留公开结果";d="没有尝试继续登录。已取得的独立结果仍然可用。";f=[["商城 A · 标价","¥2,599"],["商城 B · 标价","¥2,499"]];tip="两项均为公开标价，不含会员折扣。";
+   }
+ }else if(scene==="public"){
+   flag="任务完成";t="两个公开报价，无须登录";d="这次只查同型号的公开标价。两个网站已经给出所需信息，登录入口无需打开。";
+   f=[["商品","扫地机器人 R1 · 标准版"],["商城 A","¥2,599"],["商城 B","¥2,499"],["口径","同款单机 · 含税标价"]];tip="用户如需会员价，可另行发起查询。公开报价不会被标为最终到手价。";m=["0","次登录提示","访客可见内容已满足当前任务"];n=[["按所需证据选页","只访问能给出同款公开标价的页面。"],["使用独立访客会话","不加载任何个人账号。"],["校验商品与规格","无需访问结算页或申请新增权限。"]];c=[["member","切换到会员查询示例","primary"]];
+ }else{
+   m=[String(attempts),"次模拟提交","本地示例，每个授权最多尝试一次"];
+   n=[["独立请求","用户已明确要求准备订单。比价不会触发此场景。"],["确认前后复核","站点、账号、商品、数量、金额和收货目标必须一致。"],["保护不可逆操作","不明结果先核实，绝不直接重新提交。"]];
+   f=[["商家","商城 A 自营 · shop-a.example"],["账号 / 收货","个人 · 68 / 家庭地址 · 02"],["商品","R1 标准版 × 1"],["运费","¥0"],["订单总额","¥"+amount.toLocaleString('en-US')]];
+   if(phase==="review"){
+     gold=true;flag=why?"请重新确认":"需要本人确认";t=why||"允许提交这笔模拟订单？";d="提交后将生成一笔模拟待付款订单。此操作不含支付，也不授权后续下单。";tip=why?"旧确认已失效，尚未提交。请再次核实金额与收货信息。":"可在“模拟提交前后的变化”里选择涨价、回执丢失或授权过期。";
+     c=[["approve","授权一次 · 模拟提交 ¥"+amount.toLocaleString('en-US'),"danger"],["cancel","取消订单操作"]];
+   }else if(phase==="unknown"){
+     gold=true;flag="结果未知";t="回执丢失，暂停重复提交";d="已发出一次模拟请求。仅允许查询订单记录，不能用旧授权再提交。";tip="真实环境中若无法确认是否成功，交还用户处理。";c=[["check","核实模拟订单记录","primary"]];
+   }else if(phase==="cancel"){flag="已取消";t="没有提交订单";d="这次请求已关闭。";tip="保留有效登录态，不保留本次授权。"}
+   else{flag="已核实";t="模拟订单已生成，未支付";d=result||"提交一次，模拟订单记录已核实。";tip="授权已消费。如需支付，应进入原站单独验证。"}
+ }
+ return {model:{flag,gold,title:t,body:d,facts:f,note:tip},controls:c,metric:m,trace:n}
+}
+function update(){
+ const x=details(),id="demo-"+(++rev);
+ const buttons=x.controls.map(([name,label,tone])=>({component:"DecisionButton",id:name,label,tone:tone||"neutral",action:{event:{name,context:{requestId:id}}}}));
+ delivery={version:"1.0",createSurface:{surfaceId:id,catalogId:catalog,sendDataModel:false,components:[{component:"DecisionPanel",id:"root",card:{"@path":"/card"},children:buttons.map(b=>b.id)},...buttons],dataModel:{card:x.model}}};
+ request={id,valid:true,choices:buttons.map(b=>b.id),total:amount};
+ render(delivery);
+ $("step").textContent=labels[scene]+" · "+id.toUpperCase();
+ $("inject").hidden=phase!=="review";
+ ["big","unit","caption"].forEach((k,i)=>$(k).textContent=x.metric[i]);
+ $("steps").replaceChildren(...x.trace.map(([a,b],i)=>{const row=make("div","","trace"),cell=make("div","");cell.append(make("b",a),make("p",b));row.append(make("span",i+1,"idx"),cell);return row}));
+ $("wire").textContent=JSON.stringify({current:delivery,previousAction:last},null,2);
+}
+function render(envelope){
+ const s=envelope.createSurface,[root,...btns]=s.components;
+ if(s.catalogId!==catalog||root.component!=="DecisionPanel"||root.card["@path"]!=="/card")throw Error("未知模板");
+ const v=s.dataModel.card;
+ for(let k of ["title","body","flag","note"])$(k).textContent=v[k];
+ $("note").className=v.gold?"note gold":"note";$("flag").className=v.gold?"pill wait":"pill";
+ $("data").replaceChildren(...v.facts.map(([k,val])=>{let el=make("div","","pair");el.append(make("span",k),make("b",val));return el}));
+ $("controls").hidden=!btns.length;
+ $("controls").replaceChildren(...btns.map(b=>{
+   if(b.component!=="DecisionButton"||!root.children.includes(b.id))throw Error("未知组件");
+   let el=make("button",b.label,b.tone);el.dataset.action=b.id;
+   el.onclick=()=>{const e=b.action.event;decide({version:"1.0",action:{name:e.name,context:e.context,surfaceId:s.surfaceId,sourceComponentId:b.id,timestamp:new Date().toISOString()}})};
+   return el
+ }));
+}
+// Offline fixture only. Production approval must be enforced by an authenticated host outside the renderer.
+function decide(msg){
+ const e=msg.action;
+ if(!request.valid||request.id!==e.surfaceId||request.id!==e.context.requestId||e.name!==e.sourceComponentId||!request.choices.includes(e.name))return;
+ request.valid=false;last=msg;
+ switch(e.name){
+  case "member":launch("member");last=msg;update();return;
+  case "wrong":phase="mismatch";break;
+  case "correct":phase="done";break;
+  case "again":phase="reuse";break;
+  case "approve":{
+   const f=$("fault").value;$("fault").value="same";
+   if(f==="price")amount+=100;
+   if(amount!==request.total){why="金额从 ¥"+request.total.toLocaleString("en-US")+" 调整为 ¥"+amount.toLocaleString("en-US");break}
+   if(f==="expiry"){why="上一次授权已过期";break}
+   attempts++;phase=f==="timeout"?"unknown":"submitted";break;
+  }
+  case "check":phase="submitted";result="已从模拟订单记录中找到对应订单，未再次提交。";break;
+  default:phase=e.name;
+ }
+ update()
+}
+tabs.forEach(t=>t.onclick=()=>launch(t.dataset.scene));$("reset").onclick=()=>launch(scene);launch("member");
+</script>
+</body></html>
