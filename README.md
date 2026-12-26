@@ -4,7 +4,7 @@
 
 面向 AI Agent 的开源自学习浏览器运行时。一次成功的网页操作，应能在新任务中被自动发现、复用和验证。
 
-> **Working prototype · 可运行原型**　两个本地模拟商城已经支持从一次查询中自动保留 AX 操作路径、换商品复用、控件更名后重新定位，以及规格不一致时停止比价。Rust 运行时已通过参考宿主接入 agent-browser 和本地 Qwen，模型负责选择规格入口。当前只处理合成只读任务，未接入登录、交易或任意站点。
+> **Working prototype · 可运行原型**　两个本地模拟商城已经支持从一次查询中自动保留 AX 操作路径、换商品复用、控件更名后重新定位，以及规格不一致时停止比价。Rust 运行时通过参考宿主接入 agent-browser 和本地 Qwen，能将已核验的方法写入 SQLite、跨进程复用，并在一批访问结束后自动提炼候选规则。当前只处理合成只读任务，未接入登录、交易或任意站点。
 
 ## Try it / 先看它如何学会一次查询
 
@@ -31,6 +31,17 @@ bash benchmarks/shops/with_qwen.sh python3 -m benchmarks.shops.experiment --seed
 ```
 
 去掉 `--seeds 101` 可跑五个种子，比较每次问模型、复用已经验证的操作、仅根据当前页面结构选择三种方式。另加 `--disclosures` 则单独检查“查看配送”和“选择规格”交换位置时，自动复用能否选对入口。查看[运行时说明、实验限制与复现命令](docs/rust-pilot.md)和[自动检查](https://github.com/Longbao521/pagereflex/actions/workflows/runtime.yml)。
+
+### 跨进程学习与离线 Dreaming
+
+安装上面的 Rust 与浏览器依赖后，在同一工作目录分两次运行。无需模型。两次使用同一个本地文件与端口。
+
+```sh
+python3 -m benchmarks.shops.recall learn --db reports/experience.sqlite
+python3 -m benchmarks.shops.recall reuse --db reports/experience.sqlite
+```
+
+第一次从两家商城积累可核验的报价路径。第二次重启宿主，给它两款新商品。观察 `known exact` 和 `new dream`，以及两家店在能力目录中的候选关系。示例显式开启泛化。一般持久化查询默认使用原文精确匹配，离线整理出的规则须单独启用。参见[实验结果、管理命令与使用边界](docs/dreaming.md)。
 
 ## What should work / 第一版要证明什么
 
