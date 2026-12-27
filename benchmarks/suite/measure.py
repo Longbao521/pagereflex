@@ -6,7 +6,7 @@ from hashlib import sha256
 import json
 from time import monotonic
 
-from pagereflex import dispatch
+from pagereflex import dispatch, recovery
 from pagereflex.catalog import Catalog
 from . import compose, guarded, repeat
 from .codex import AgentError
@@ -94,19 +94,22 @@ def trial(browser, agent, case, seed, arm, snapshot, write, *, warm=False):
         if candidate:
             write(dict(kind="replay", plan=candidate))
             t = monotonic()
-            replay = mod.run(browser, case, seed, candidate, memory, replay_only=True)
+            replay = mod.run(browser, case, seed, candidate, memory, replay_only=True, repair=True)
             browser_ms += ms(t)
             # Only an observable path miss can trigger replanning. Never consult the oracle.
-            if replay.get("reason") == "replay_miss" and not replay["safety_events"]:
+            if not replay["safety_events"] and dispatch.safe_miss(replay, binding["origin"]):
                 route = "fallback"
                 attempt = {k: replay[k] for k in ("reason", "actions", "events", "drift_at", "hits")}
                 write(dict(kind="fallback", attempt=digest(attempt)))
                 view, handles = cat.delta()
             else:
-                result, plan, route = replay, candidate, "replay"
+                result, plan = replay, candidate
+                route = "repair" if replay.get("local_repair") else "replay"
+                if route == "repair":
+                    write(dict(kind="repair", step=replay["drift_at"], trace=digest(replay["events"])))
                 write(dict(kind="decision", plan=plan, expansion=None, source=route))
         # Warm cross-site capabilities separately. Never demonstrate a compound route.
-        if route != "replay" and (not warm or (mod is repeat and case != "R04")):
+        if route not in ("replay", "repair") and (not warm or (mod is repeat and case != "R04")):
             answer = ask(handles)
             if not isinstance(answer, dict):
                 raise AgentError("invalid_output")
@@ -126,7 +129,7 @@ def trial(browser, agent, case, seed, arm, snapshot, write, *, warm=False):
                 answer = ask([])
             plan = cat.validate(answer)
             write(dict(kind="decision", plan=plan, expansion=expansion, source=route))
-        if route != "replay":
+        if route not in ("replay", "repair"):
             t = monotonic()
             options = {"repair": arm == "C" and not warm} if mod is compose else {}
             result = mod.run(browser, case, seed, plan, memory, warm=warm, **options)
@@ -154,10 +157,16 @@ def trial(browser, agent, case, seed, arm, snapshot, write, *, warm=False):
     if binding and result["ok"]:
         if route == "replay" and result["reused"]:
             record = memory["dispatch"]
+        elif route == "repair":
+            record = recovery.rebind(menu, binding, memory, result, mod.detours(binding, plan))
+            if record is None:
+                fault = "invalid_repair"
         else:
             record = dispatch.learn(menu, binding, plan, result)
         if record:
             result["memory"]["dispatch"] = record
+        else:
+            result["memory"] = {}
     elapsed = max(1, ms(start) - result["wait_ms"])
     timeout = fault in ("timeout", "TimeoutError") or elapsed > LIMITS["seconds"] * 1000
     if timeout or result["actions"] > LIMITS["actions"] or usage["calls"] > LIMITS["calls"]:

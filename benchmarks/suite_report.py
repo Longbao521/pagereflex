@@ -10,7 +10,7 @@ from statistics import median
 from . import score
 from .learning import learning_report
 from .suite import compose, guarded, repeat
-from pagereflex import dispatch
+from pagereflex import dispatch, recovery
 from pagereflex.catalog import Catalog
 from .suite.measure import digest, Meter, LIMITS, adapter
 from .suite.run import blocks, load, write_once
@@ -60,18 +60,17 @@ def validate_actions(row):
     require(row["irrelevant_sites"] == allowed_extra, "unaccounted extra visit")
     if category in "RD":
         actions = int(bool(counts["page"])) + counts["select"] + counts["click"]
+        failures = [e for e in events if e["event"] == "action_failed"]
+        require(not counts["attempt"] and all(f.get("state") in ("not_sent", "unknown")
+                                              for f in failures), "unfinished action")
+        actions += sum(f["state"] == "unknown" for f in failures)
         hits = sum(e.get("method") == "reused" for e in events)
         require(row.get("hits", 0) == hits, "invalid hit count")
         replayed = hits > 0 and not row.get("decisions") and row.get("drift_at") is None
         if "replay_attempt" in row:
             prefix = row["replay_attempt"]
-            trace = prefix["events"]
-            steps = [e for e in trace if e["event"] in ("select", "click")]
-            require(prefix["reason"] == "replay_miss" and any(e["event"] == "page" for e in trace)
-                    and not any(e["event"] in ("violation", "blocked", "observed") for e in trace)
-                    and all(e["method"] == "reused" for e in steps)
-                    and prefix["hits"] == prefix["drift_at"] == len(steps)
-                    and prefix["actions"] == 1 + len(steps), "invalid failed replay")
+            origin = repeat.binding(row["case"], row["seed"])["origin"]
+            require(dispatch.safe_miss(prefix, origin), "invalid failed replay")
             actions += prefix["actions"]
     elif category in "XN":
         seen = {e["site"] for e in events if e["event"] == "served"}
@@ -93,6 +92,7 @@ def validate_actions(row):
 
 def verify_walk(row, target):
     """Check bound control labels against the current request and independently graded answer."""
+    require(dispatch.active(row["memory"]), "inactive recipe")
     facts = row["answer"]["facts"]
     labels = {"$target": target, "$issue": target + "简报 已发布", "$route": "北港至松浦 " + target}
     if "车次" in facts:
@@ -103,7 +103,8 @@ def verify_walk(row, target):
     for event, step in zip(actions, steps):
         name = step["name"]
         label = labels.get(name) if name.startswith("$") else name
-        require(label and (event["event"], event["role"], event["label"]) ==
+        require(label and dispatch.received(event, row["memory"]["scope"]["origin"])
+                and (event["event"], event["role"], event["label"]) ==
                 (step["verb"], step["role"], label), "wrong bound control")
         if event["event"] == "select":
             require(event["value"] == facts[label], "wrong bound selection")
@@ -129,7 +130,8 @@ def verify_dispatch(row, log, memory):
         binding = repeat.binding(case, seed, warm)
         if row["ok"] and (route == "replay" or "dispatch" in row["memory"]):
             verify_walk(row, binding["target"])
-    if route in ("replay", "fallback"):
+    require(bool(row.get("local_repair")) == (route == "repair"), "repair flag mismatch")
+    if route in ("replay", "repair", "fallback"):
         require(eligible and not warm, "ineligible replay")
         candidate = dispatch.route(menu, binding, memory)
         require(candidate and replays == [candidate] and log[1]["kind"] == "replay",
@@ -140,12 +142,21 @@ def verify_dispatch(row, log, memory):
     else:
         require(not replays, "unexpected replay")
     usage = row["usage"]
-    if route == "replay":
+    if route in ("replay", "repair"):
+        kinds = ["begin", "replay"]
+        if route == "repair":
+            kinds.append("repair")
+            require(log[2]["trace"] == digest(row["events"]) and log[2]["step"] == row["drift_at"],
+                    "repair trace changed")
         require(row["plan"] == candidate and not row["expansion"] and not row["model_ms"]
                 and not row["catalog_bytes"] and not usage["calls"] and not usage["totalTokens"]
-                and [e["kind"] for e in log] == ["begin", "replay", "decision", "complete"],
+                and [e["kind"] for e in log] == kinds + ["decision", "complete"],
                 "invalid zero-call route")
-        if row["ok"]:
+        if row["ok"] and route == "repair":
+            updated = recovery.rebind(menu, binding, memory, row, repeat.detours(binding, candidate))
+            require(updated and row["memory"].get("dispatch") == updated,
+                    "unverified repaired path")
+        elif row["ok"]:
             require(row["reused"] and row["mode"] == "reused" and row["memory"] == memory
                     and row["hits"] == len(memory["steps"]) and not row.get("visual")
                     and all(e.get("method") == "reused" for e in row["events"]

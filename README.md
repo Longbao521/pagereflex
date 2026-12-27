@@ -12,7 +12,7 @@
 
 ## Codex 主 Agent 评测
 
-[只读复用定向实测](docs/results/fast-replay-2026-12-27.md) · [首轮 360 条实测](docs/results/codex-360-2026-12-27.md) · [完整运行说明](docs/codex-suite.md)
+[动作回执与改版修复](docs/results/drift-2026-12-27.md) · [只读复用定向实测](docs/results/fast-replay-2026-12-27.md) · [首轮 360 条实测](docs/results/codex-360-2026-12-27.md) · [完整运行说明](docs/codex-suite.md)
 
 受控执行器覆盖 24 个合成模板、5 个种子、A/B/C 三组和完整上下文对照。Codex 选站、选操作，宿主在隔离 Chromium 中执行并核验页面事件。模拟登录和审批只用于评测，原型没有接入真实交易。
 

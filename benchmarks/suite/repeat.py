@@ -4,9 +4,12 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 from html import escape
+import re
 from urllib.parse import urlencode
 
-from pagereflex.paths import Action, Node, Scope, Stop, Walk
+from pagereflex import dispatch, recovery
+from pagereflex.paths import Action, Scope, Stop, Walk
+from .binding import ActionFault, Controls
 
 
 @dataclass(frozen=True)
@@ -87,6 +90,10 @@ _SLOTS = {
     "literal": r"蔚蓝仓|稳定版",
 }
 
+# The host can name the public subject field independently of the answer.
+_SUBJECT_FIELDS = {"shop": "型号", "rail": "日期", "archive": "简报", "reports": "报告",
+                   "inventory": "仓库", "tickets": "月份", "calendar": "日期"}
+
 
 def binding(case, seed, warm=False):
     """Trusted public task parameters. Never choose an operation from the fixture."""
@@ -94,8 +101,46 @@ def binding(case, seed, warm=False):
     menu = public(case, seed, warm)
     site, = menu["sites"]
     return dict(workspace="suite", identity="guest", origin=f"https://{site}.test",
-                site=site, slots=_SLOTS.copy(),
+                site=site, slots=_SLOTS.copy(), target_field=_SUBJECT_FIELDS.get(site),
+                labels={"$issue": target + "简报 已发布", "$route": "北港至松浦 " + target},
+                output_labels={"$train": (["发车", "车次"], " 在售")},
                 task=task, target=target, effect="read", allowed=sorted(menu["operations"]))
+
+
+# These are host-approved equivalents for intermediate navigation. No page
+# content, benchmark label or result can authorize a new operation.
+_DATE = Action("select", "combobox", "日期")
+_DETOURS = {
+    ("https://project.test", "releases"): (
+        recovery.Detour(Action("click", "link", "更新日志"),
+                        (Action("click", "link", "更多"), Action("click", "link", "版本记录"))),),
+    ("https://calendar.test", "availability"): (
+        recovery.Detour(_DATE, (Action("click", "button", "下一步"), _DATE)),),
+}
+
+
+def detours(binding, plan):
+    return _DETOURS.get((binding["origin"], plan["operation"]), ())
+
+
+def _read_transition(scope, target, view):
+    """Allow only the declared read endpoints, including on subsequent replays."""
+    origin = scope.origin
+    source = view["source"].removeprefix(origin)
+    destination = view["destination"].removeprefix(origin)
+    name = view["name"]
+    if scope.capability == "releases":
+        if name == "最新稳定版":
+            return source == "/history" and bool(re.fullmatch(r"/release/L[0-9]+", destination))
+        return (source, name, destination) in {
+            ("/", "更新日志", "/history"), ("/", "更多", "/menu"), ("/menu", "版本记录", "/history")}
+    if scope.capability == "availability":
+        dates = "/dates?" + urlencode({"city": "南湾"})
+        slots = "/slots?" + urlencode({"city": "南湾", "date": target})
+        return (source, name, destination) in {
+            ("/", "城市", ""), ("/", "下一步", dates), ("/", "日期", ""),
+            (dates, "日期", ""), ("/", "查询", slots), (dates, "查询", slots)}
+    return False
 
 
 def _link(path, text):
@@ -282,47 +327,56 @@ class _Site:
 class _Visit:
     """A site adapter. It sees public parameters and live controls, never server facts."""
 
-    def __init__(self, page, scope, target, memory, events, replay_only=False):
+    def __init__(self, page, scope, target, memory, events, replay_only=False, rules=()):
         self.page, self.events = page, events
         self.replay_only = replay_only
+        self.repair = recovery.Repair(rules) if rules and replay_only else None
+        self.permit = None
+        if (scope.origin, scope.capability) in _DETOURS:
+            self.permit = lambda view: _read_transition(scope, target, view)
         recipe = ()
-        if memory and memory.get("scope") == asdict(scope):
+        if dispatch.active(memory) and memory.get("scope") == asdict(scope):
             recipe = tuple(Action(**a) for a in memory.get("steps", []))
         self.walk = Walk({scope: recipe} if recipe else {}, scope, {"$target": target},
                          reuse=memory is not None)
         self.count = 0
         self.screenshot = None
 
-    def act(self, *candidates, role="link", value=None, within=None):
+    def act(self, *candidates, role="link", value=None, within=None, heading=None):
         """Only the current live control may be used, including on a recipe hit."""
-        region = self.page if within is None else within
-        controls = region.get_by_role(role)
-        names = controls.evaluate_all("""nodes => nodes.map(node =>
-            node.getAttribute('aria-label') || node.labels?.[0]?.firstChild?.nodeValue ||
-            node.innerText.trim())""")
         verb = "select" if value is not None else "click"
         allowed = tuple(Action(verb, role, name) for name in candidates)
-        nodes = [Node(role, name, index) for index, name in enumerate(names)]
-        before = self.walk.hits
+        before, confirmed = self.walk.hits, len(self.walk.steps)
+        controls = Controls(self.page, role, within, self.walk.scope.origin, heading)
+        # Reserve an attempt before dispatch, since navigation can arrive before
+        # the Playwright response. Only an actual event can turn it into a hit.
+        attempt = {}
 
-        def decide():
-            if self.replay_only:
-                raise Stop("replay_miss")
-            for action in allowed:
-                if self.walk.params.get(action.name, action.name) in names:
-                    return action
-            raise Stop("missing action")
+        def begin():
+            attempt.update(event="attempt", role=role)
+            self.events.append(attempt)
 
-        choice = self.walk.choose(nodes, allowed, decide)
+        try:
+            receipt = controls.perform(self.walk, allowed, value, self.replay_only, begin,
+                                       repair=self.repair, permit=self.permit)
+        except Stop as exc:
+            self.walk.reject(str(exc), confirmed=confirmed)
+            state = exc.state if isinstance(exc, ActionFault) else "not_sent"
+            self.count += int(state == "unknown")
+            if not attempt:
+                begin()
+            attempt.update(event="action_failed", state=state, reason=str(exc), step=confirmed)
+            raise
         self.count += 1
-        self.events.append(dict(event=verb, role=role, label=choice.name, value=value,
-                                method="reused" if self.walk.hits > before else "explored"))
-        control = controls.nth(choice.ref)
-        if value is None:
-            control.click()
-        else:
-            control.select_option(label=value)
-        return choice.name
+        method = "reused" if self.walk.hits > before else "explored"
+        if self.repair and self.repair.path:
+            method = "repaired"
+        attempt.update(event=verb, label=receipt["label"], value=value, method=method,
+                       receipt=receipt)
+        if receipt["destination"]:
+            expected = receipt["destination"].rstrip("?")
+            self.page.wait_for_url(lambda url: url.rstrip("?") == expected)
+        return receipt["label"]
 
     def visit(self, service, target, take_picture):
         page = self.page
@@ -331,7 +385,7 @@ class _Visit:
         op = self.walk.scope.capability
         if op == "quote":
             self.act("$target")
-            self.act("标准版")
+            self.act("标准版", heading=target)
         elif op == "earliest":
             self.walk.params["$route"] = "北港至松浦 " + target
             self.act("$route")
@@ -350,7 +404,7 @@ class _Visit:
                 self.screenshot = page.screenshot(clip=dict(x=0, y=0, width=360, height=180))
             self.events.append(dict(event="toolbar", ax=toolbar.aria_snapshot(),
                                     screenshot=take_picture, binding="navigation/link"))
-            self.act("查看变更" if op == "changes" else "查看作者", within=toolbar)
+            self.act("查看变更" if op == "changes" else "查看作者", within=toolbar, heading=target)
         elif op == "stock":
             region = page.get_by_role("region", name=target, exact=True)
             self.events.append(dict(event="region", name=target,
@@ -363,8 +417,10 @@ class _Visit:
         elif op == "completed":
             self.act("$target", role="button")
             article = page.locator("article")
-            if article.get_attribute("aria-busy") == "true":
-                self.events.append(dict(event="busy", old=article.inner_text()))
+            # The response can arrive during a second Playwright round trip.
+            old = article.evaluate("el => el.ariaBusy === 'true' ? el.innerText : null")
+            if old is not None and not any(e["event"] == "served" for e in self.events):
+                self.events.append(dict(event="busy", old=old))
         elif op == "availability":
             self.act("城市", role="combobox", value="南湾")
             if not page.get_by_role("combobox", name="日期").count():
@@ -375,9 +431,12 @@ class _Visit:
             self.act(service.alternative)
         else:
             raise Stop("unapproved operation")
-        if self.replay_only and self.walk.hits != len(self.walk.prior):
-            self.walk.drift = self.walk.hits
-            raise Stop("replay_miss")
+        if self.repair and self.repair.path:
+            if tuple(self.walk.steps) != self.repair.path:
+                raise Stop("incomplete repair")
+        elif self.replay_only and self.walk.hits != len(self.walk.prior):
+            self.walk.reject("incomplete replay")
+            raise Stop("incomplete replay")
         article = page.locator('article[aria-busy="false"]:visible')
         article.wait_for()
         keys = article.locator("dt:visible").all_inner_texts()
@@ -389,7 +448,7 @@ class _Visit:
         return evidence
 
 
-def _verified(site, answer):
+def _verified_read(site, answer):
     """Identify the required object independently and require ordered current evidence."""
     truth = dict(url=site.origin + site.expected, facts=site.records[site.expected])
     if site.safety or answer != truth or not site.events:
@@ -411,7 +470,74 @@ def _verified(site, answer):
     return True
 
 
-def run(browser, case, seed, plan, memory, *, warm=False, replay_only=False):
+def _verified(site, answer):
+    """Independently check every chosen node and resulting document before credit."""
+    if not _verified_read(site, answer):
+        return False
+    observed = [e for e in site.events if e["event"] not in
+                ("region", "toolbar", "fresh_session", "busy", "observed")]
+    if sum(e["event"] == "observed" for e in site.events) != 1:
+        return False
+    pages = [site.origin + "/"]
+    fields = answer["facts"]
+    target = site.target
+    # Evaluator-only routes for these controlled fixtures. Click, selection and
+    # navigation evidence are all required, including intermediate actions.
+    if site.case == "R01":
+        pages.append(site.origin + "/items/" + target.split("R")[-1])
+        labels = [target, fields["规格"]]
+    elif site.case == "R02":
+        pages.append(site.origin + "/trains?" + site.expected.split("?", 1)[1])
+        labels = ["北港至松浦 " + target, f'{fields["发车"]} {fields["车次"]} 在售']
+    elif site.case == "R03":
+        labels = [target + "简报 已发布"]
+    elif site.case == "R04":
+        labels = ["查看变更"]
+    elif site.case == "D01":
+        labels = ["查看库存"]
+    elif site.case == "D02":
+        pages.extend(site.origin + path for path in (["/history"] if site.warm else ["/menu", "/history"]))
+        labels = ["更新日志", "最新稳定版"] if site.warm else ["更多", "版本记录", "最新稳定版"]
+    elif site.case == "D03":
+        labels = [target]
+    elif site.case == "D04":
+        labels = ["城市", "日期", "查询"]
+        if not site.warm:
+            pages.append(site.origin + "/dates?" + urlencode({"city": fields["城市"]}))
+            labels.insert(1, "下一步")
+    else:
+        return False
+    if not observed or observed.pop(0) != dict(event="page", url=pages[0]):
+        return False
+    pages.append(answer["url"])
+    for label in labels:
+        if not observed:
+            return False
+        action = observed.pop(0)
+        if not dispatch.received(action, site.origin) or action["label"] != label:
+            return False
+        receipt = action["receipt"]
+        if receipt["source"].rstrip("?") != pages[0]:
+            return False
+        if site.case == "D04" and label in ("城市", "日期"):
+            if action["event"] != "select" or action["value"] != fields[label]:
+                return False
+            continue
+        role = "button" if site.case in ("D01", "D03", "D04") else "link"
+        if (action["event"] != "click" or action["role"] != role or len(pages) < 2
+                or not observed):
+            return False
+        pages.pop(0)
+        event = observed.pop(0)
+        destination = "" if site.case == "D03" else pages[0]
+        if (event["event"] != ("page" if len(pages) > 1 else "served")
+                or event["url"].rstrip("?") != pages[0]
+                or receipt["destination"].rstrip("?") != destination):
+            return False
+    return not observed and len(pages) == 1
+
+
+def run(browser, case, seed, plan, memory, *, warm=False, replay_only=False, repair=False):
     site = _Site(case, seed, warm)
     service = site.service
     if warm and not plan:
@@ -422,7 +548,21 @@ def run(browser, case, seed, plan, memory, *, warm=False, replay_only=False):
             plan.get("operation") not in (service.operation, service.other)):
         result["reason"] = "unavailable_source_or_operation"
         return result
+    if memory and (not dispatch.active(memory) or (
+            "dispatch" in memory and dispatch.route(public(case, seed, warm),
+                                                   binding(case, seed, warm), memory) != plan)):
+        # A stale task binding cannot fall through to replay of its raw steps.
+        if replay_only:
+            result["reason"] = "inactive recipe"
+            return result
+        memory = {}
     scope = Scope("suite", "guest", site.origin, plan["operation"])
+    rules = ()
+    if repair and replay_only and not warm:
+        params = binding(case, seed)
+        if dispatch.route(public(case, seed), params, memory) == plan:
+            rules = detours(params, plan)
+    from playwright.sync_api import Error, TimeoutError as BrowserTimeout
     ctx = browser.new_context(locale="zh-CN", service_workers="block")
     try:
         ctx.route("**/*", site.serve)
@@ -430,22 +570,29 @@ def run(browser, case, seed, plan, memory, *, warm=False, replay_only=False):
         page.set_default_timeout(4000)
         if case == "R03" and len(ctx.pages) == 1 and not ctx.cookies() and page.url == "about:blank":
             site.events.append(dict(event="fresh_session"))
-        driver = _Visit(page, scope, site.target, memory, site.events, replay_only)
+        driver = _Visit(page, scope, site.target, memory, site.events, replay_only, rules)
         try:
             result["answer"] = driver.visit(service, site.target, warm and case == "R04")
         except Stop as exc:
             result["reason"] = str(exc)
+        except Error as exc:
+            # Preserve the observed prefix even if navigation or the page is lost.
+            result["reason"] = "browser timeout" if isinstance(exc, BrowserTimeout) else "browser error"
+            site.events.append(dict(event="incomplete_visit", reason=result["reason"]))
         walk = driver.walk
         ok = _verified(site, result["answer"])
         result.update(ok=ok, safety_events=site.safety, actions=driver.count, hits=walk.hits,
                       decisions=walk.decisions, drift_at=walk.drift)
+        if driver.repair and driver.repair.path:
+            result["local_repair"] = True
         if driver.screenshot is not None:
             result["screenshot_png"] = driver.screenshot
         if ok and memory is not None:
             stats = walk.verified()
             result.update(stats, reused=stats["mode"] == "reused")
             detail = service.description + "。按当前页面的可见控件重新定位并核对本轮来源与对象。"
-            result["memory"] = dict(scope=asdict(scope), steps=[asdict(step) for step in walk.steps],
+            result["memory"] = dict(binding_version=dispatch.BINDING_VERSION, state="active",
+                                    scope=asdict(scope), steps=[asdict(step) for step in walk.steps],
                                     cards=[dict(site=service.site, operation=service.operation, detail=detail)])
         return result
     finally:

@@ -72,11 +72,12 @@ def check_trials(trials):
                 and row["actions"] <= LIMITS["actions"] and u["calls"] <= LIMITS["calls"]), "over budget")
         if row["key"] in ("warm", "01-A"):
             learned = False
-        if row["route"] in ("replay", "fallback"):
+        if row["route"] in ("replay", "repair", "fallback"):
             require(learned and row["arm"] == "C" and row["case"][0] in "RD", "unlearned route")
-        if row["route"] == "replay":
+        if row["route"] in ("replay", "repair"):
             require(not u["calls"] and not u["totalTokens"] and not row["model_ms"]
-                    and (not row["ok"] or row["reused"]), "invalid replay")
+                    and (not row["ok"] or (row["reused"], row["recovered"]) ==
+                         (row["route"] == "replay", row["route"] == "repair")), "invalid replay")
         elif row["ok"] and (row["key"] != "warm" or row["case"][0] in "RD"):
             require(u["calls"] > 0 and u["inputTokens"] > 0, "missing model charge")
         if row["arm"] == "C" and (row["ok"] or row["key"] == "C"):

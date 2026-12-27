@@ -5,13 +5,14 @@ from tempfile import TemporaryDirectory
 from threading import Event
 import os
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from benchmarks import focus_report
 from benchmarks.suite.codex import MODEL
 from benchmarks.suite.measure import Meter
 from benchmarks.suite.run import Recorder, focused_blocks, write_once
 from benchmarks.suite_report import accepted, validate_actions, verify_dispatch, verify_walk
+from pagereflex.dispatch import BINDING_VERSION
 
 
 class FocusTests(unittest.TestCase):
@@ -35,21 +36,33 @@ class FocusTests(unittest.TestCase):
             verify_dispatch(dict(row, route="replay", ok=False), [], {})
 
     def test_wrong_target_even_if_steps_were_marked_reused(self):
+        origin = "https://shop.test"
+        event = dict(event="click", role="link", label="晴川 R1", method="reused", value=None)
+        event["receipt"] = dict(event, source=origin+"/", destination=origin+"/item")
         row = dict(case="R01", answer={"facts": {}},
-                   memory={"steps": [dict(verb="click", role="link", name="$target")]},
-                   events=[dict(event="click", role="link", label="晴川 R1", method="reused")])
+                   memory={"binding_version": BINDING_VERSION, "state": "active",
+                           "scope": {"origin": origin},
+                           "steps": [dict(verb="click", role="link", name="$target")]}, events=[event])
         verify_walk(row, "晴川 R1")
         with self.assertRaisesRegex(ValueError, "bound control"):
             verify_walk(row, "晴川 R2")
 
     def test_replay_miss_is_charged_even_on_failure(self):
+        url = "https://calendar.test/"
+        step = dict(event="select", role="combobox", label="城市", value="南湾", method="reused")
+        step["receipt"] = dict(step, source=url, destination="")
         attempt = dict(reason="replay_miss", actions=2, hits=1, drift_at=1,
-                       events=[dict(event="page"), dict(event="select", method="reused")])
-        row = dict(case="D04", ok=False, events=[], actions=2, reused=False,
+                       events=[dict(event="page", url=url), step,
+                               dict(event="action_failed", state="not_sent", reason="replay_miss", step=1)])
+        row = dict(case="D04", seed=101, ok=False, events=[], actions=2, reused=False,
                    irrelevant_sites=0, replay_attempt=attempt)
         validate_actions(row)
         with self.assertRaisesRegex(ValueError, "action count"):
             validate_actions(dict(row, actions=0))
+        attempt["events"][-1]["state"] = "unknown"
+        with self.assertRaisesRegex(ValueError, "failed replay"):
+            validate_actions(row)
+        attempt["events"][-1]["state"] = "not_sent"
         attempt["events"][1]["method"] = "explored"
         with self.assertRaisesRegex(ValueError, "failed replay"):
             validate_actions(row)
@@ -79,7 +92,9 @@ class FocusTests(unittest.TestCase):
                     path.mkdir(parents=True)
                     agent = Mock()
                     agent.choose.side_effect = choose
-                    Recorder(path, browser, agent, Event()).collect(case, 101, ["prior", "C"])
+                    # With no approved detours the original Codex fallback must still work.
+                    with patch("benchmarks.suite.repeat.detours", return_value=()):
+                        Recorder(path, browser, agent, Event()).collect(case, 101, ["prior", "C"])
                     write_once(path.parent / "complete.json", dict(attempt=path.name, chromium=browser.version))
                     keys = ["warm", "prior", "C"] + (["recheck"] if case == "D04" else [])
                     rows, _ = accepted(Path(folder), name, keys)
