@@ -1,11 +1,10 @@
-"""Matched Rust runtime + actual local inference. Never feeds the release scorer."""
+"""Matched Rust runtime + metered model inference. Never feeds the release scorer."""
 from __future__ import annotations
 
 import argparse
 from contextlib import nullcontext
 from dataclasses import replace
 import json
-import os
 from pathlib import Path
 from statistics import median
 import time
@@ -17,7 +16,7 @@ from pagereflex.paths import Stop
 from . import host
 from .grade import grade
 from .observe import observe, search_probe, validate
-from .planner import Planner
+from .planner import Planner, model_defaults
 from .scenario import build
 from .server import Shops
 
@@ -254,17 +253,18 @@ def report(rows):
 def main():
     from playwright.sync_api import sync_playwright
 
+    endpoint, model = model_defaults()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--driver", choices=["agent-browser", "cdp"], default="agent-browser")
     parser.add_argument("--binary", type=Path, default=Path("target/release/pagereflex"))
-    parser.add_argument("--model", default=os.getenv("LLAMA_MODEL"))
-    parser.add_argument("--endpoint", default=os.getenv("LLAMA_BASE_URL", "").rstrip("/") + "/chat/completions")
+    parser.add_argument("--model", default=model)
+    parser.add_argument("--endpoint", default=endpoint)
     parser.add_argument("--seeds", type=int, nargs="+", default=[101, 202, 303, 404, 505])
     parser.add_argument("--output", type=Path)
     parser.add_argument("--disclosures", action="store_true", help="separate two-button diagnostic")
     args = parser.parse_args()
     if not args.model or not args.binary.is_file():
-        parser.error("build the Rust executable and configure a loopback model first")
+        parser.error("build the Rust executable and configure a model first")
     if len(set(args.seeds)) != len(args.seeds):
         parser.error("duplicate seed")
     try:

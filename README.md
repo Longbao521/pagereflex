@@ -36,6 +36,8 @@ bash benchmarks/shops/with_qwen.sh python3 -m benchmarks.shops.experiment --seed
 
 去掉 `--seeds 101` 可跑五个种子，比较每次问模型、复用已经验证的操作、仅根据当前页面结构选择三种方式。另加 `--disclosures` 则单独检查“查看配送”和“选择规格”交换位置时，自动复用能否选对入口。查看[运行时说明、实验限制与复现命令](docs/rust-pilot.md)和[自动检查](https://github.com/Longbao521/pagereflex/actions/workflows/runtime.yml)。
 
+[Codex 主 Agent 与 GPT-6.2 Sol 诊断结果](docs/results/sol-2026-12-27.md)包含选站、双按钮、路径复用和 Dreaming 对照。[使用 OpenAI API 复现](docs/rust-pilot.md#使用-gpt-62-sol)需自行配置密钥。
+
 ### 跨进程学习与离线 Dreaming
 
 安装上面的 Rust 与浏览器依赖后，在同一工作目录分两次运行。无需模型。两次使用同一个本地文件与端口。

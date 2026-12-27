@@ -17,8 +17,26 @@ bash benchmarks/shops/with_qwen.sh python3 -m benchmarks.shops.experiment --outp
 
 - [启动脚本](../benchmarks/shops/with_qwen.sh)首次下载约 492 MiB 的 [Qwen2.5-0.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) 和 [llama.cpp b13721](https://github.com/ggml-org/llama.cpp/releases/tag/b13721)。它校验固定版本和 SHA-256，在用户缓存目录保留下载文件，推理服务只监听回环地址。以单线程 CPU 运行，关闭提示缓存。命令结束后停止模型服务。
 - 只想检查流程时加 `--seeds 101`。若当地环境不支持 agent-browser 的守护进程，可加 `--driver cdp` 直接操作 Chromium。两个驱动的结果单独报告。指定 `PAGEREFLEX_CHROMIUM` 可使用已有的 Chromium 可执行文件。
-- 使用自己的本地模型时直接运行 `python3 -m benchmarks.shops.experiment --model NAME --endpoint http://127.0.0.1:8080/v1/chat/completions`。要求服务兼容 Chat Completions 并返回实际用量。当前版本不向云端发送页面内容。自带的本地服务没有鉴权功能，仅在隔离环境内使用合成数据。
+- 使用自己的本地模型时直接运行 `python3 -m benchmarks.shops.experiment --model NAME --endpoint http://127.0.0.1:8080/v1/chat/completions`。要求服务兼容 Chat Completions 并返回实际用量。本地模式下评测器只向回环地址发送模型请求。自带的本地服务没有鉴权功能，仅在隔离环境内使用合成数据。
 - `--output` 需要新文件名。输出包含模拟站点真值、试次记录和复查证据，保留在评测端。单元测试可用 `python3 -m unittest discover -s tests` 运行。实时结果见 [GitHub Actions](https://github.com/Longbao521/pagereflex/actions/workflows/runtime.yml)。
+
+### 使用 GPT-6.2 Sol
+
+完成 Rust 构建并安装 Chromium 和 agent-browser 后，可用 OpenAI API 跑同一批合成任务。将
+`OPENAI_API_KEY` 放在本地环境中。仓库的 `.gitignore` 已忽略 `.env.*`，也可以在
+`.env.pagereflex` 中写入 `export OPENAI_API_KEY=''`，填入密钥后在本地运行
+`source .env.pagereflex`。
+
+```sh
+bash benchmarks/shops/with_openai.sh python3 -m benchmarks.shops.experiment --seeds 101
+bash benchmarks/shops/with_openai.sh python3 -m benchmarks.shops.routing
+bash benchmarks/shops/with_openai.sh python3 -m benchmarks.source_links
+bash benchmarks/shops/with_openai.sh python3 -m benchmarks.shops.dream
+```
+
+使用模型 `gpt-6.2-sol`、低推理强度和 JSON 枚举输出。实验以同一模型和设置比较各组，
+记录 API 返回的实际 Token 用量。API 延迟与 Token 口径会受远程推理和结构化输出影响。
+该入口仅面向这里的合成诊断，模型请求会发往 OpenAI。
 
 ## 运行时和宿主分工
 

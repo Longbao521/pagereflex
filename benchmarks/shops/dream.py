@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 from contextlib import nullcontext
 import json
-import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -18,7 +17,7 @@ from .dream_report import ARMS, report
 from .grade import grade
 from .memory import Memory, manage
 from .observe import observe, search_probe, validate
-from .planner import Planner
+from .planner import Planner, model_defaults
 from .scenario import DREAM_LABELS, DREAM_TEST, DREAM_TRAIN, dream_fixture
 from .server import Shops
 
@@ -94,6 +93,7 @@ def visit(pw, shops, args, seed, stage, memory, planner=None):
     return dict(seed=seed, stage=stage, arm=memory.policy, ok=ok and not faults,
                 route=memory.route, reason=reason, faults=faults, elapsed_ms=elapsed,
                 model_calls=planner.calls, model_ms=round(planner.elapsed_ms, 2),
+                prompt_tokens=planner.prompt_tokens, completion_tokens=planner.completion_tokens,
                 tokens=planner.tokens if planner.usage_complete else None,
                 usage_complete=planner.usage_complete, selected=planner.last_selection,
                 evidence=evidence, driver=args.driver, model=args.model,
@@ -185,16 +185,21 @@ def run(pw, args, stream):
 def main():
     from playwright.sync_api import sync_playwright
 
+    endpoint, model = model_defaults()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--driver", choices=("agent-browser", "cdp"), default="agent-browser")
     parser.add_argument("--binary", type=Path, default=Path("target/release/pagereflex"))
     parser.add_argument("--seeds", type=int, nargs="+", default=[101, 202, 303, 404, 505])
-    parser.add_argument("--endpoint", default=os.getenv("LLAMA_BASE_URL", "").rstrip("/") + "/chat/completions")
-    parser.add_argument("--model", default=os.getenv("LLAMA_MODEL"))
+    parser.add_argument("--endpoint", default=endpoint)
+    parser.add_argument("--model", default=model)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if not args.model or not args.binary.is_file() or len(set(args.seeds)) != len(args.seeds):
-        parser.error("expected local model, built binary and distinct seeds")
+        parser.error("expected configured model, built binary and distinct seeds")
+    try:
+        Planner(args.endpoint, args.model)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw, (args.output.open("x", encoding="utf-8")

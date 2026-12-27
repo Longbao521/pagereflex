@@ -1,4 +1,4 @@
-"""Paired source selection by a local model. Training and answers live only here."""
+"""Paired source selection by a metered model. Training and answers live only here."""
 from __future__ import annotations
 
 from contextlib import nullcontext
@@ -12,6 +12,7 @@ import tempfile
 import time
 
 from .memory import Memory, manage
+from .planner import model_defaults
 from .portals import Portals, TEST, TRAIN, expected
 from .routing_report import ARMS, CASES, report
 from .source_agent import SourcePlanner, context
@@ -146,18 +147,24 @@ def run(browser, args, stream):
 def main():
     from playwright.sync_api import sync_playwright
 
+    endpoint, model = model_defaults()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seeds", type=int, nargs="+", default=[1001, 1002, 1003, 1004])
     parser.add_argument("--binary", type=Path, default=Path("target/release/pagereflex"))
     parser.add_argument("--discovery-only", action="store_true")
-    parser.add_argument("--endpoint", default=os.getenv("LLAMA_BASE_URL", "").rstrip("/") + "/chat/completions")
-    parser.add_argument("--model", default=os.getenv("LLAMA_MODEL"))
+    parser.add_argument("--endpoint", default=endpoint)
+    parser.add_argument("--model", default=model)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if not args.binary.is_file() or (not args.discovery_only and not args.model):
-        parser.error("expected built executable and local model or --discovery-only")
+        parser.error("expected built executable and configured model or --discovery-only")
     if len(set(args.seeds)) != len(args.seeds) or any(not 0 <= n < 2**63 for n in args.seeds):
         parser.error("expected distinct non-negative 63-bit seeds")
+    if not args.discovery_only:
+        try:
+            SourcePlanner(args.endpoint, args.model)
+        except ValueError as exc:
+            parser.error(str(exc))
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw, (args.output.open("x", encoding="utf-8")

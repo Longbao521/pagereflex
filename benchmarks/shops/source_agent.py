@@ -91,9 +91,9 @@ class SourcePlanner(Planner):
         self.calls += 1
         start = time.monotonic()
         try:
-            reply = self._request(payload)
+            reply = self._request(payload, allowed=list(codes))
             choice = reply["choices"][0]
-            code = choice["message"]["content"]
+            code = self._choice_text(choice["message"]["content"])
             if (choice["finish_reason"] != "stop" or not isinstance(code, str)
                     or len(code) != 1 or code not in codes):
                 raise ValueError("invalid site selection")

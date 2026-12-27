@@ -1,0 +1,8 @@
+{
+  "model": "gpt-6.2-sol",
+  "choice": "选择规格",
+  "finish": "stop",
+  "prompt_tokens": 91,
+  "completion_tokens": 13,
+  "elapsed_ms": 3433
+}

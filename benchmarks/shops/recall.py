@@ -17,6 +17,7 @@ from .server import Shops
 
 class NoInference:
     calls = elapsed_ms = tokens = 0
+    prompt_tokens = completion_tokens = 0
     usage_complete = True
     last_selection = None
 
