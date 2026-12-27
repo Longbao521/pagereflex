@@ -1,0 +1,55 @@
+name: Standalone agent package
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: cargo build --release --locked
+      - run: npm ci --ignore-scripts
+      - name: Install the local package offline in a clean prefix
+        run: |
+          platform=$(node -p 'process.platform + "-" + process.arch')
+          package=$(npm pack --silent)
+          archive="${package%.tgz}-$platform.tgz"
+          mv "$package" "$archive"
+          npm install --global --prefix "$RUNNER_TEMP/pr" --offline --cache "$RUNNER_TEMP/empty-cache" --no-fund --no-audit "./$archive"
+          echo "PAGEREFLEX_CLI=$RUNNER_TEMP/pr/bin/pagereflex" >> "$GITHUB_ENV"
+          echo "PLATFORM=$platform" >> "$GITHUB_ENV"
+      - name: Exercise MCP, Chromium, and two shops without external adapters
+        run: |
+          "$PAGEREFLEX_CLI" doctor
+          npm test
+          PYTHONPATH=. python tests/standalone/smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pagereflex-${{ env.PLATFORM }}
+          path: pagereflex-*.tgz
+          if-no-files-found: error
+      - name: Exercise optional adapters on the same memory
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          npm install --global agent-browser@0.45.1
+          python -m pip install browser-use==1.0.12
+          PYTHONPATH=. PAGEREFLEX_TEST_ADAPTERS="agent-browser browser-use" python tests/standalone/smoke.py

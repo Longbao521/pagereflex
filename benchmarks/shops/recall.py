@@ -56,7 +56,7 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("learn", "reuse"))
-    parser.add_argument("--driver", choices=("agent-browser", "cdp"), default="agent-browser")
+    parser.add_argument("--driver", choices=("agent-browser", "cdp"), default="cdp")
     parser.add_argument("--binary", type=Path, default=Path("target/release/pagereflex"))
     parser.add_argument("--db", type=Path, required=True)
     parser.add_argument("--port", type=int, default=17381)

@@ -28,6 +28,10 @@
 
 - **pagereflex/**
   - [README.md](../README.md)　项目入口、运行示例、当前能力和实验限制。
+  - [package.json](../package.json) 与 [package-lock.json](../package-lock.json)　独立 npm 包的入口与依赖。
+  - [runtime/](../runtime/)　主 Agent 的 CLI、MCP、浏览器驱动、可选适配器与 Rust 宿主。参阅[安装说明](standalone.zh-CN.md)。
+  - [scripts/stage-native.js](../scripts/stage-native.js)　打包前按平台放入预编译的 Rust 程序。
+  - [tests/standalone/](../tests/standalone/)　安装包的 MCP 与跨适配器验收。
   - [Cargo.toml](../Cargo.toml)　声明 Rust 包、语言版本和直接依赖。
   - [Cargo.lock](../Cargo.lock)　锁定 Cargo 解析出的依赖版本和校验信息。
   - [LICENSE](../LICENSE)　Apache-2.0 许可证全文。
@@ -35,6 +39,7 @@
   - **.github/**
     - **workflows/**
       - [checks.yml](../.github/workflows/checks.yml)　校验评分协议，运行 Python 测试、双店演示和路径复用配对实验。
+      - [standalone.yml](../.github/workflows/standalone.yml)　构建并离线安装 npm 包，使用临时站点验收。
       - [runtime.yml](../.github/workflows/runtime.yml)　编译和检查 Rust，分组运行浏览器、Wiki、角色发现和结构化选站四组实验。
   - **src/**　Rust 运行时
     - [main.rs](../src/main.rs)　解析命令行，用逐行 JSON 与宿主交互，分发执行和记忆管理请求。

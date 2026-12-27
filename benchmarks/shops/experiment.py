@@ -259,7 +259,7 @@ def main():
 
     endpoint, model = model_defaults()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--driver", choices=["agent-browser", "cdp"], default="agent-browser")
+    parser.add_argument("--driver", choices=["agent-browser", "cdp"], default="cdp")
     parser.add_argument("--binary", type=Path, default=Path("target/release/pagereflex"))
     parser.add_argument("--model", default=model)
     parser.add_argument("--endpoint", default=endpoint)

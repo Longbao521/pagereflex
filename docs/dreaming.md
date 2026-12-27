@@ -55,7 +55,7 @@ python3 -m benchmarks.shops.recall reuse --db reports/experience.sqlite
 
 第一次访问两家店。关闭页面后，宿主对有成功记录的站点分别执行一次 Dreaming。甲站达到文案归纳门槛，乙站只有一个候选。再次启动时，示例显式启用离线规则。新库首次复访分别输出 `known dream` 与 `new dream`。归纳出的结果不能用于证明自身，也不会因为多次查询同一商品而晋级。
 
-四组实验需要本地模型，使用全新的临时库，不读取上面的演示库。输出路径必须未被使用。每行记录一个试次，最后一行包含独立汇总。只测试流程时加 `--seeds 101`。上述两种实验均可用 `--driver cdp` 改用 Chromium 直接驱动。
+四组实验需要本地模型，使用全新的临时库，不读取上面的演示库。输出路径必须未被使用。每行记录一个试次，最后一行包含独立汇总。只测试流程时加 `--seeds 101`。上述两种实验默认直接驱动 Chromium。可选对照加 `--driver agent-browser`，需要对应 CLI。
 
 ```sh
 bash benchmarks/shops/with_qwen.sh python3 -m benchmarks.shops.dream --output reports/dream.jsonl

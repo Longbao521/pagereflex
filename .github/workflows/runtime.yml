@@ -40,10 +40,13 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
-      - name: Install the two browser adapters
+      - name: Install the Python test driver
         run: |
           python -m pip install playwright
           python -m playwright install --with-deps chromium
+      - name: Install optional adapter for compatibility checks only
+        if: matrix.suite == 'wiki'
+        run: |
           npm install --global agent-browser@0.45.1
           agent-browser --version
       - name: Check ephemeral controls and persistent repair on both transports

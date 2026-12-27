@@ -4,7 +4,7 @@
 
 ## 01　已确认范围
 
-首版交付接入现有 Harness 的本地运行时、CLI 与结构化接口、一个参考 Harness 适配器和一套 Benchmark。优先支持桌面 Chromium 和 agent-browser，人工交互提供可选的 A2UI 固定模板。[运行时原型](rust-pilot.md)采用 Rust，Python 承担参考宿主、浏览器适配和评测。[跨进程原型](dreaming.md)用 SQLite 保存经宿主核验的只读经验和可停用的版本。
+首版交付接入现有 Harness 的本地运行时、CLI 与结构化接口、一个参考 Harness 适配器和一套 Benchmark。[独立入口](standalone.zh-CN.md)默认直接驱动桌面 Chromium，可选接入 agent-browser 和 Browser Use，人工交互提供可选的 A2UI 固定模板。[运行时原型](rust-pilot.md)采用 Rust，Python 承担参考宿主、浏览器适配和评测。[跨进程原型](dreaming.md)用 SQLite 保存经宿主核验的只读经验和可停用的版本。
 
 | 优先项 | v0.1 必须做到 | 验收证据 |
 |---|---|---|
@@ -27,7 +27,7 @@
 
 ## 03　建议交付顺序（待评审）
 
-[本地原型](../benchmarks/shops/) 先覆盖 M0 和部分 M1。在两个模拟商城上用 Playwright 验证 R01、N02 的页面行为与判分，再用 Rust、agent-browser 和本地 Qwen 测量复用效果。[跨站原型](source-discovery.md)在两家模拟商城观察页面角色并比较主 Agent 的选站效果。[覆盖实验](coverage.md)进一步区分模型理解需求、按字段选择最少站点和实时核验三步。技术调研、开放式组合和真实身份权限管理仍未覆盖。原型通过不能证明 MVP 达到量化门槛。
+[本地原型](../benchmarks/shops/) 先覆盖 M0 和部分 M1。在两个模拟商城上用 Playwright 验证 R01、N02 的页面行为与判分，再用 Rust、Chromium 和本地 Qwen 测量复用效果。[跨站原型](source-discovery.md)在两家模拟商城观察页面角色并比较主 Agent 的选站效果。[覆盖实验](coverage.md)进一步区分模型理解需求、按字段选择最少站点和实时核验三步。技术调研、开放式组合和真实身份权限管理仍未覆盖。原型通过不能证明 MVP 达到量化门槛。
 
 | 里程碑 | 最小可展示结果 | 先后原因 |
 |---|---|---|
