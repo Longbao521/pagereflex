@@ -51,6 +51,21 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn("1", second["grammar"])
         self.assertGreater(self.planner.context_bytes, 2 * len(ctx.body.encode()))
 
+    @patch("benchmarks.shops.source_agent.manage")
+    def test_controlled_relation_display_leaves_the_same_cards_and_handles(self, read):
+        cap = dict(role="quote", purpose="读取报价", pointer="pr:opaque")
+        read.return_value = dict(
+            sites=[dict(**s, capabilities=[cap]) for s in self.scopes.values()],
+            relations=[{"from": dict(**self.scopes["a"], role="quote"),
+                        "to": dict(**self.scopes["b"], role="quote"), "type": "alternative"}])
+        plain = context(self.memory, self.scopes, "index")
+        linked = context(self.memory, self.scopes, "index", include_relations=True)
+        header, rest = linked.body.split("\n", 1)
+        self.assertIn("alternative", header)
+        self.assertEqual(rest, plain.body)
+        self.assertEqual(linked.receipt, plain.receipt)
+        self.assertEqual(linked.handles, plain.handles)
+
     def test_unknown_decision_or_mismatched_card_cannot_select_a_site(self):
         ctx = Context("test", {"1": (self.scopes["a"], "pr:right")})
         self.memory.resolve.return_value = dict(pointer="pr:wrong")

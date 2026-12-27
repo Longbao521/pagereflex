@@ -92,7 +92,7 @@ def fetch(browser, shops, selected, case):
 
 def trial(browser, shops, scopes, memory, planner, case, arm):
     started = time.monotonic()
-    ctx = context(memory, scopes, arm)
+    ctx = context(memory, scopes, arm, include_relations=True)
     # No grading data, case key, seed or expected site goes into the planner.
     selected = planner.plan(GOALS[case], ctx, memory)
     verified, faults = fetch(browser, shops, selected, case)
@@ -122,7 +122,7 @@ def run(browser, args, stream):
                                                  root / "diagnostic.sqlite"))
                 print("discovery", discovery[-1], flush=True)
                 if args.discovery_only:
-                    print(context(Memory(args.binary, frozen), scopes, "index").body)
+                    print(context(Memory(args.binary, frozen), scopes, "index", include_relations=True).body)
                 else:
                     for j, case in enumerate(CASES):
                         shift = (i + j) % len(ARMS)

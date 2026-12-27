@@ -93,6 +93,10 @@ def _read_facts(page):
     prices = texts("output:visible")
     if len(prices) != 1 or not re.fullmatch("[¥￥][0-9]+", prices[0]):
         return {}
+    # A matching number on an incompatible offer cannot verify a comparison.
+    basis = texts("p:visible:has(> output:visible)")
+    if len(basis) != 1 or basis[0].split() != ["标准版", "·", "含税", prices[0]]:
+        return {}
     facts = {"quote": int(prices[0][1:])}
     ratings = texts("li:visible")
     if ratings:

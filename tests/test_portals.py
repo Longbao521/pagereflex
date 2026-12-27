@@ -5,7 +5,7 @@ import re
 import unittest
 from urllib.parse import quote
 
-from benchmarks.shops.portals import Portals, TEST, TRAIN, _verified, expected
+from benchmarks.shops.portals import Portals, TEST, TRAIN, _read_facts, _verified, expected
 from benchmarks.shops.scenario import build
 from benchmarks.shops.server import Shops
 from benchmarks.shops.surface import snapshot
@@ -90,4 +90,8 @@ class PortalTests(unittest.TestCase):
                                  '<h1 aria-hidden="true">hidden</h1><button id="private">Try</button>')
                 self.assertEqual([n["name"] for n in snapshot(page)], ["", "Try"])
             finally:
+                for label, amount in [("标准版 · 未税", "¥2099"), ("升级版 · 含税", "¥2099"),
+                                      ("标准版 · 含税", "$2099"), ("", "¥2099")]:
+                    page.set_content(f"<p>{label} <output>{amount}</output></p>")
+                    self.assertEqual(_read_facts(page), {})
                 browser.close()

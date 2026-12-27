@@ -28,11 +28,13 @@ class Context:
         return compact(card)
 
 
-def context(memory, scopes, arm):
+def context(memory, scopes, arm, *, include_relations=False):
+    """The harness opts in to displaying conditional relations independently of learning."""
     if arm == "none":
         return Context()
     if arm not in ("index", "full"):
         raise ValueError("unknown context policy")
+
     def read(cmd, scope):
         return manage(memory.binary, memory.path, cmd, scope)
 
@@ -61,7 +63,8 @@ def context(memory, scopes, arm):
             pages[site.upper()] = wiki["pages"]
     if not handles or len(handles) > 9:
         raise ValueError("missing or oversized catalog")
-    lines.insert(0, "可用关系 " + compact(links))
+    if include_relations:
+        lines.insert(0, "可用关系 " + compact(links))
     if arm == "full":
         lines.insert(0, "全部卡片 " + compact(pages))
     return Context("\n".join(lines), handles if arm == "index" else {}, receipt)
