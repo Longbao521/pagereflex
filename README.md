@@ -4,7 +4,7 @@
 
 面向 AI Agent 的开源自学习浏览器运行时。一次成功的网页操作，应能在新任务中被自动发现、复用和验证。
 
-> **Working prototype · 可运行原型**　两个本地模拟商城已经支持从一次查询中自动保留 AX 操作路径、换商品复用、控件更名后重新定位，以及规格不一致时停止比价。Rust 运行时通过参考宿主接入 agent-browser 和本地 Qwen，能将已核验的方法写入 SQLite、跨进程复用，并在一批访问结束后自动提炼候选规则。当前只处理合成只读任务，未接入登录、交易或任意站点。
+> **Working prototype · 可运行原型**　两个本地模拟商城已经支持从一次查询中自动保留 AX 操作路径、换商品复用、控件更名后重新定位，以及规格不一致时停止比价。Rust 运行时通过参考宿主接入 agent-browser 和本地 Qwen，能将已核验的方法写入 SQLite、跨进程复用，并在一批访问结束后自动提炼候选规则与带来源的 Wiki 卡片。当前只处理合成只读任务，未接入登录、交易或任意站点。
 
 ## Try it / 先看它如何学会一次查询
 
@@ -43,6 +43,18 @@ python3 -m benchmarks.shops.recall reuse --db reports/experience.sqlite
 
 第一次从两家商城积累可核验的报价路径。第二次重启宿主，给它两款新商品。观察 `known exact` 和 `new dream`，以及两家店在能力目录中的候选关系。示例显式开启泛化。一般持久化查询默认使用原文精确匹配，离线整理出的规则须单独启用。参见[实验结果、管理命令与使用边界](docs/dreaming.md)。
 
+### 查一条经验是怎么来的
+
+先查第 2 页的商品，换一个型号后，目标出现在第 3 页。系统自动留下两次操作记录和流程笔记，将站点经验整理成六张互相关联的卡片。主 Agent 可以按需只收一条分页提示，再沿指针查页面作用、验证条件和原始证据。
+
+```sh
+cargo build --release --locked
+python3 -m benchmarks.shops.knowledge --db reports/knowledge.sqlite
+python3 -m benchmarks.shops.wiki
+```
+
+上面两个演示默认用 Chromium CDP，无需模型。第二个比较文案归纳、当前页控件关系、经过历史验证的控件关系。在本地合成任务中，后两组均完成 25/25，未观察到 Wiki 带来额外的成功数。[查看四层设计、数据边界与复现方法](docs/knowledge.md)。
+
 ## What should work / 第一版要证明什么
 
 让 Agent 分别学会查体验、核型号、查报价。在新对话里，给它一款从未查过的商品，要求找出常见问题和两家同规格报价。用户不必录制流程、指定来源或提醒它调用经验。若把问题改为只查官方净重，系统应跳过购物和评价页面。
@@ -59,6 +71,7 @@ PageReflex 提供可用能力、来源条件、结构化定位、会话管理和
 | [Benchmark 与判分协议](benchmarks/README.md) | 已确认 B+C+B。均衡目标、分项过线与整批成本检查、学习成本强制报告 |
 | [测试环境设计](docs/benchmark-environment.md) | 3.1、3.2 已确认。首批仅自建两座模拟商城，外部环境和真实网站后续独立评测 |
 | [消融实验](docs/ablation.md) · [网页变化生成器](docs/web-variation.md) | 已确认。八种单项变化，两种组合变化，另测修复前后的经验 |
+| [网页经验与按需注入](docs/knowledge.md) | 可运行原型。操作证据、流程笔记、站点 Wiki、可撤销索引与三组对照 |
 | [24 个合成场景](benchmarks/cases.json) | 用例定义，包含评测答案，禁止发送给被测模型 |
 | [人工确认示例](examples/confirm.html) | 本地浏览器打开，离线模拟，自定义 A2UI 1.0 组件子集 |
 
