@@ -23,3 +23,8 @@ reports/
 *.sqlite*
 *.db
 *.db-*
+
+# Standalone Node distribution
+/node_modules/
+/native/
+/*.tgz
