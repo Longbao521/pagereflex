@@ -107,6 +107,21 @@ impl History {
         format!("pr:{}", &digest[..32])
     }
 
+    /// Only published cards may satisfy a requirement. The caller checks the
+    /// discovery scope and read policy before consulting this edition.
+    pub(super) fn match_card(
+        &self,
+        scope: &Scope,
+        role: &str,
+        fields: &[String],
+    ) -> Option<String> {
+        let edition = self.edition.as_ref()?;
+        let page = edition.pages.iter().find(|page| {
+            page.role == role && fields.iter().all(|field| page.tags.contains(field))
+        })?;
+        Some(Self::pointer(scope, edition, page))
+    }
+
     pub(super) fn index(&self, scope: &Scope, q: &Query) -> Result<Value> {
         if !(1..=8).contains(&q.limit)
             || !(16..=4096).contains(&q.budget_bytes)

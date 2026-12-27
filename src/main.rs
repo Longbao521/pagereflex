@@ -76,6 +76,9 @@ fn run(route: &mut &'static str) -> Result<Value> {
     if let [mode, command, path] = args.as_slice() {
         if mode == "memory" {
             let store = Store::open(path)?;
+            if command == "plan" {
+                return store.plan(read()?);
+            }
             if command == "observe" {
                 return store.observe(read()?);
             }

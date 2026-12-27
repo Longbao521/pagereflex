@@ -46,6 +46,38 @@ class Memory:
             self.verified(scope)
         return note
 
+    def plan_sources(self, scopes, product, requirements):
+        """The host supplies authorized origins. Model output only fills requirements."""
+        if self.policy not in ("exact", "dream", "wiki"):
+            raise ValueError("memory disabled")
+        scope = next(iter(scopes.values()), None)
+        if not scope or scope["capability"] != "public-discovery" or any(
+                s != dict(scope, origin=s["origin"]) for s in scopes.values()):
+            raise ValueError("expected one discovery identity and workspace")
+        request = dict(scope=scope, allowed_origins=[s["origin"] for s in scopes.values()],
+                       task=dict(product=product, requirements=requirements))
+        return manage(self.binary, self.path, "plan", request)
+
+    def confirm_sources(self, scopes, plan, *, product, requirements):
+        """Resolve only the proposed bindings, before any approved browser operation."""
+        if plan["status"] != "covered" or plan["gaps"] or not plan["selected"]:
+            raise ValueError("plan has no complete coverage")
+        if plan != self.plan_sources(scopes, product, requirements):
+            raise ValueError("plan changed before confirmation")
+        allowed = {s["origin"]: site for site, s in scopes.items()}
+        selected = []
+        for proposal in plan["selected"]:
+            site = allowed.get(proposal["origin"])
+            if site is None or site in selected or not proposal["bindings"]:
+                raise ValueError("invalid proposed origin")
+            for binding in proposal["bindings"]:
+                card = self.resolve(scopes[site], binding["pointer"])
+                if (card["role"] != binding["type"] or card["effect"] != "read"
+                        or not set(binding["fields"]) <= set(card["tags"])):
+                    raise ValueError("card no longer covers requested evidence")
+            selected.append(site)
+        return selected
+
     def receive(self, index):
         self.index = index
         if self.on_context is not None:

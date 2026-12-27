@@ -232,3 +232,114 @@ fn recommendations_on_earlier_pages_are_not_target_capabilities() {
     assert!(pages.iter().any(|p| p["role"] == "specs"));
     assert!(pages.iter().all(|p| p["role"] != "reviews"));
 }
+
+fn plan(
+    store: &Store,
+    site: &Scope,
+    origins: &[&str],
+    requirements: Value,
+) -> pagereflex::Result<Value> {
+    let request = json!({"scope":site,"allowed_origins":origins,
+        "task":{"product":"Never stored R3","requirements":requirements}});
+    store.plan(from_value(request).unwrap())
+}
+
+#[test]
+fn exact_multicover_obeys_the_host_allow_list_and_rechecks_publication() {
+    let db = Db::new();
+    let store = db.open();
+    let a = scope("https://a.test");
+    let b = scope("https://b.test");
+    let origins = ["https://a.test", "https://b.test"];
+    train(&store, &a, true);
+    train(&store, &b, false);
+    let needs = json!([{"type":"reviews"},{"type":"specs","fields":["weight"]},{"type":"quote","sources":2}]);
+    let result = plan(&store, &a, &origins, needs.clone()).unwrap();
+    assert_eq!(result["status"], "covered");
+    assert!(result["gaps"].as_array().unwrap().is_empty());
+    assert!(!result.to_string().contains("Never stored"));
+    let rows = result["selected"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    for (site, row) in [&a, &b].iter().zip(rows) {
+        assert_eq!(row["origin"], json!(site)["origin"]);
+        let bindings = row["bindings"].as_array().unwrap();
+        assert_eq!(bindings.len(), 2);
+        assert_eq!(bindings[1]["type"], "quote");
+        for binding in bindings {
+            let card = store
+                .resolve(site, binding["pointer"].as_str().unwrap())
+                .unwrap();
+            assert_eq!(card["role"], binding["type"]);
+        }
+    }
+    assert_eq!(rows[1]["bindings"][0]["fields"], json!(["mass"]));
+    // Source B by itself covers both facts, despite A being listed first.
+    let weight = json!([{"type":"quote"},{"type":"specs","fields":["weight"]}]);
+    let only = plan(&store, &a, &origins, weight).unwrap();
+    assert_eq!(only["selected"].as_array().unwrap().len(), 1);
+    assert_eq!(only["selected"][0]["origin"], origins[1]);
+    let partial = plan(&store, &a, &origins[..1], needs.clone()).unwrap();
+    assert_eq!(partial["selected"], json!([]));
+    assert_eq!(partial["gaps"].as_array().unwrap().len(), 2);
+    assert_eq!(partial["gaps"][1]["missing"], 1);
+    store.manage("disable", &b).unwrap();
+    let missing = plan(&store, &a, &origins, needs).unwrap();
+    assert_eq!(missing, partial);
+    assert!(store
+        .resolve(&b, rows[1]["bindings"][0]["pointer"].as_str().unwrap())
+        .is_err());
+}
+
+#[test]
+fn planner_never_inflates_sources_or_ignores_unknown_fields() {
+    let db = Db::new();
+    let store = db.open();
+    let site = scope("https://a.test");
+    train(&store, &site, false);
+    let origins = ["https://a.test"];
+    let quote = json!([{"type":"quote","sources":2}]);
+    for bad in [
+        "https://a.test",
+        "https://a.test:443",
+        "https://a.test:0443",
+        "https://a.test/path",
+    ] {
+        assert!(plan(&store, &site, &[origins[0], bad], quote.clone()).is_err());
+    }
+    for needs in [
+        json!([]),
+        json!([{"type":"write"}]),
+        json!([{"type":"quote","sources":0}]),
+        json!([{"type":"specs"},{"type":"specs"}]),
+        json!([{"type":"reviews","sources":9}]),
+    ] {
+        assert!(plan(&store, &site, &origins, needs).is_err());
+    }
+    let missing = plan(
+        &store,
+        &site,
+        &origins,
+        json!([{"type":"specs","fields":["weight","color"]}]),
+    )
+    .unwrap();
+    assert_eq!(missing["status"], "gap");
+    assert_eq!(missing["gaps"][0]["available"], 0);
+    for field in ["workspace", "identity", "capability"] {
+        let mut raw = json!(site);
+        raw[field] = json!(if field == "capability" {
+            "public-quote"
+        } else {
+            "other"
+        });
+        let foreign = from_value(raw).unwrap();
+        let result = plan(&store, &foreign, &origins, json!([{"type":"quote"}]));
+        if field == "capability" {
+            assert!(result.is_err())
+        } else {
+            assert_eq!(result.unwrap()["status"], "gap")
+        }
+    }
+    let forged = json!({"scope":site,"allowed_origins":origins,
+        "task":{"product":"R3","requirements":[{"type":"quote","url":"https://elsewhere.test"}]}});
+    assert!(from_value::<pagereflex::memory::PlanRequest>(forged).is_err());
+}

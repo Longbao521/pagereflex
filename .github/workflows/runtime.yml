@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [runtime, wiki, routing]
+        suite: [runtime, wiki, routing, coverage]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -61,6 +61,12 @@ jobs:
             python -m benchmarks.shops.routing
             python -m benchmarks.source_links
           '
+      - name: Verify minimum source plans on held-out products
+        if: matrix.suite == 'coverage' && github.event_name == 'pull_request'
+        run: python -m benchmarks.shops.coverage --check-only
+      - name: Compare direct selection and deterministic source coverage
+        if: matrix.suite == 'coverage' && github.event_name != 'pull_request'
+        run: bash benchmarks/shops/with_qwen.sh python -m benchmarks.shops.coverage
       - name: Reopen persistent experience with a new host process
         if: matrix.suite == 'runtime'
         run: |

@@ -13,7 +13,9 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+mod coverage;
 mod knowledge;
+pub use coverage::PlanRequest;
 pub use knowledge::{Observation, Query};
 
 fn now() -> u64 {
