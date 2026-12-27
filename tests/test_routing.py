@@ -66,6 +66,59 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(linked.receipt, plain.receipt)
         self.assertEqual(linked.handles, plain.handles)
 
+    @patch("benchmarks.shops.source_agent.manage")
+    def test_only_incident_authorized_roles_are_exposed_on_expansion(self, read):
+        def endpoint(site, role):
+            return dict(origin=f"https://{site}.test", role=role)
+
+        def cap(role):
+            return dict(role=role, purpose=role, pointer="ptr-" + role)
+
+        def edge(kind, left, right):
+            return {"type": kind, "from": endpoint(*left), "to": endpoint(*right)}
+
+        catalog = dict(sites=[dict(**self.scopes["a"], capabilities=[cap("quote"), cap("reviews")]),
+                              dict(**self.scopes["b"], capabilities=[cap("quote"), cap("specs")]),
+                              dict(origin="https://outside.test", capabilities=[cap("other")])],
+                       relations=[edge("alternative", ("a", "quote"), ("b", "quote")),
+                                  edge("handoff", ("b", "specs"), ("a", "quote")),
+                                  edge("complementary", ("a", "reviews"), ("b", "specs")),
+                                  edge("external", ("outside", "other"), ("a", "quote")),
+                                  edge("unlisted", ("a", "quote"), ("b", "missing"))])
+        read.side_effect = lambda binary, path, cmd, scope: catalog if cmd == "catalog" else {"pages": []}
+        short = context(self.memory, self.scopes, "index")
+        self.memory.resolve.return_value = cap("quote")
+        self.assertNotIn("可用关系", short.body)
+        expanded = json.loads(short.expand(self.memory, "1"))
+        self.assertEqual(expanded["relations"], [["A", "quote", "alternative", "B", "quote"],
+                                                  ["B", "specs", "handoff", "A", "quote"]])
+        for arm in ("full", "index"):
+            old = context(self.memory, self.scopes, arm, include_relations=True)
+            self.assertIn("可用关系", old.body)
+            self.assertIn("complementary", old.body)
+            self.assertNotIn("outside", old.body)
+            self.assertNotIn("unlisted", old.body)
+            if arm == "full":
+                self.assertEqual(context(self.memory, self.scopes, arm), old)
+            else:
+                self.assertEqual(json.loads(old.expand(self.memory, "1")), cap("quote"))
+        # The source-links diagnostic explicitly asks for a completely blind control.
+        blind = context(self.memory, self.scopes, "index", include_relations=False)
+        self.assertEqual(blind.body, short.body)
+        self.assertEqual(json.loads(blind.expand(self.memory, "1")), cap("quote"))
+        self.memory.resolve.return_value = dict(cap("quote"), role="reviews")
+        with self.assertRaisesRegex(ValueError, "mismatched"):
+            short.expand(self.memory, "1")
+
+    @patch("benchmarks.shops.source_agent.manage")
+    def test_reject_mixed_scope_before_catalog_read(self, read):
+        for field in ("workspace", "capability", "identity", "origin"):
+            scopes = {site: scope.copy() for site, scope in self.scopes.items()}
+            scopes["b"][field] = scopes["a"]["origin"] if field == "origin" else "other"
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                context(self.memory, scopes, "index")
+        read.assert_not_called()
+
     def test_unknown_decision_or_mismatched_card_cannot_select_a_site(self):
         ctx = Context("test", {"1": (self.scopes["a"], "pr:right")})
         self.memory.resolve.return_value = dict(pointer="pr:wrong")

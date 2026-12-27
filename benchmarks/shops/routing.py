@@ -1,7 +1,6 @@
 """Paired source selection by a metered model. Training and answers live only here."""
 from __future__ import annotations
 
-from contextlib import nullcontext
 import argparse
 import hashlib
 import json
@@ -14,6 +13,7 @@ import time
 from .memory import Memory, manage
 from .planner import model_defaults
 from .portals import Portals, TEST, TRAIN, expected
+from .routing_journal import Journal, output, schedule
 from .routing_report import ARMS, CASES, report
 from .source_agent import SourcePlanner, context
 
@@ -91,9 +91,9 @@ def fetch(browser, shops, selected, case):
     return all(any(role in data for data in evidence.values()) for role in requested), []
 
 
-def trial(browser, shops, scopes, memory, planner, case, arm):
+def trial(browser, shops, scopes, memory, planner, case, arm, *, legacy_relations=False):
     started = time.monotonic()
-    ctx = context(memory, scopes, arm, include_relations=True)
+    ctx = context(memory, scopes, arm, include_relations=True if legacy_relations else None)
     # No grading data, case key, seed or expected site goes into the planner.
     selected = planner.plan(GOALS[case], ctx, memory)
     verified, faults = fetch(browser, shops, selected, case)
@@ -109,37 +109,60 @@ def trial(browser, shops, scopes, memory, planner, case, arm):
                 context_digest=hashlib.sha256(ctx.body.encode()).hexdigest())
 
 
-def run(browser, args, stream):
+def _run_seed(browser, args, stream, journal, root, index, seed):
+    rows = []
+    legacy = getattr(args, "legacy_relations", False)
+    with Portals(seed) as shops:
+        frozen = root / f"{seed}.sqlite"
+        scopes, costs = train(browser, shops, args.binary, frozen)
+        learning = dict(seed=seed, **costs)
+        before = frozen.read_bytes()
+        journal.write("learning", costs=learning, snapshot=hashlib.sha256(before).hexdigest())
+        discovery = check_discovery(browser, shops, args.binary, frozen, scopes,
+                                    root / "diagnostic.sqlite")
+        journal.write("discovery", result=discovery)
+        print("discovery", discovery, flush=True)
+        if args.discovery_only:
+            print(context(Memory(args.binary, frozen), scopes, "index",
+                          include_relations=True if legacy else None).body)
+        else:
+            for case, arm in schedule(index):
+                journal.start_trial(case, arm)
+                clone = root / "trial.sqlite"
+                shutil.copyfile(frozen, clone)
+                planner = SourcePlanner(args.endpoint, args.model, notify=journal.write)
+                row = trial(browser, shops, scopes, Memory(args.binary, clone),
+                            planner, case, arm, legacy_relations=legacy)
+                journal.write("trial", row=row)
+                rows.append(row)
+                print(seed, case, arm, row["selected"], row["verified"],
+                      row["prompt_tokens"], row["elapsed_ms"], flush=True)
+                if stream:
+                    print(json.dumps(row), file=stream, flush=True)
+        if frozen.read_bytes() != before:
+            raise RuntimeError("training snapshot changed")
+    return rows, learning, discovery
+
+
+def run(browser, args, stream, journal=None):
+    journal = journal or Journal()
     rows, learning, discovery = [], [], []
     with tempfile.TemporaryDirectory(prefix="pr-routing-") as path:
-        root = Path(path)
         for i, seed in enumerate(args.seeds):
-            with Portals(seed) as shops:
-                frozen = root / f"{seed}.sqlite"
-                scopes, costs = train(browser, shops, args.binary, frozen)
-                learning.append(dict(seed=seed, **costs))
-                before = frozen.read_bytes()
-                discovery.append(check_discovery(browser, shops, args.binary, frozen, scopes,
-                                                 root / "diagnostic.sqlite"))
-                print("discovery", discovery[-1], flush=True)
-                if args.discovery_only:
-                    print(context(Memory(args.binary, frozen), scopes, "index", include_relations=True).body)
-                else:
-                    for j, case in enumerate(CASES):
-                        shift = (i + j) % len(ARMS)
-                        for arm in ARMS[shift:] + ARMS[:shift]:
-                            clone = root / "trial.sqlite"
-                            shutil.copyfile(frozen, clone)
-                            planner = SourcePlanner(args.endpoint, args.model)
-                            row = trial(browser, shops, scopes, Memory(args.binary, clone),
-                                        planner, case, arm)
-                            rows.append(row)
-                            print(seed, case, arm, row["selected"], row["verified"],
-                                  row["prompt_tokens"], row["elapsed_ms"], flush=True)
-                            if stream:
-                                print(json.dumps(row), file=stream, flush=True)
-                if frozen.read_bytes() != before:
-                    raise RuntimeError("training snapshot changed")
+            if seed in journal.completed:
+                block, costs, check = journal.completed[seed]
+                if stream:
+                    for row in block:
+                        print(json.dumps(row), file=stream, flush=True)
+            else:
+                with journal.seed_attempt(seed):
+                    block, costs, check = _run_seed(browser, args, stream, journal,
+                                                    Path(path), i, seed)
+                    valid = args.discovery_only or report(block, [seed])["valid"]
+                    journal.write("commit" if valid else "invalid")
+            rows.extend(block)
+            learning.append(costs)
+            discovery.append(check)
     result = {} if args.discovery_only else report(rows, args.seeds)
     return dict(**result, learning=learning, discovery=discovery, model=args.model)
 
@@ -154,8 +177,15 @@ def main():
     parser.add_argument("--discovery-only", action="store_true")
     parser.add_argument("--endpoint", default=endpoint)
     parser.add_argument("--model", default=model)
-    parser.add_argument("--output", type=Path)
+    parser.add_argument("--legacy-relations", action="store_true",
+                        help="show all relations up front in the index, matching earlier runs")
+    parser.add_argument("--output", type=Path,
+                        help="write trials and summary, plus an adjacent .journal.jsonl file")
+    parser.add_argument("--resume", action="store_true",
+                        help="restore complete seeds from the same --output and rerun partial ones")
     args = parser.parse_args()
+    if args.resume and not args.output:
+        parser.error("--resume requires --output")
     if not args.binary.is_file() or (not args.discovery_only and not args.model):
         parser.error("expected built executable and configured model or --discovery-only")
     if len(set(args.seeds)) != len(args.seeds) or any(not 0 <= n < 2**63 for n in args.seeds):
@@ -165,19 +195,20 @@ def main():
             SourcePlanner(args.endpoint, args.model)
         except ValueError as exc:
             parser.error(str(exc))
-    if args.output:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-    with sync_playwright() as pw, (args.output.open("x", encoding="utf-8")
-                                    if args.output else nullcontext()) as stream:
-        browser = pw.chromium.launch(headless=True, executable_path=os.getenv("PAGEREFLEX_CHROMIUM"),
-                                     args=["--disable-gpu"])
-        try:
-            result = run(browser, args, stream)
-        finally:
-            browser.close()
+    with output(args) as (stream, journal):
+        if len(journal.completed) == len(args.seeds):
+            result = run(None, args, stream, journal)
+        else:
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(headless=True, executable_path=os.getenv("PAGEREFLEX_CHROMIUM"),
+                                             args=["--disable-gpu"])
+                try:
+                    result = run(browser, args, stream, journal)
+                finally:
+                    browser.close()
         print(json.dumps(result, indent=2))
         if stream:
-            print(json.dumps({"summary":result}), file=stream)
+            print(json.dumps({"summary": result}), file=stream)
     return int(not result.get("valid", True))
 
 
