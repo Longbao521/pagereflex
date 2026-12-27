@@ -68,9 +68,10 @@ def _search(items: tuple[Product, ...], query: str, related: bool) -> tuple[Prod
 class _Handler(BaseHTTPRequestHandler):
     timeout = 5
 
-    def __init__(self, request, address, server, trial, sites):
+    def __init__(self, request, address, server, trial, sites, portal):
         self.trial = trial
         self.sites = sites
+        self.portal = portal
         super().__init__(request, address, server)
 
     def log_message(self, *args):
@@ -116,6 +117,11 @@ class _Handler(BaseHTTPRequestHandler):
             return self._reply((_STATIC / asset).read_text(encoding="utf-8"), _ASSETS[asset])
 
         scenario = self.trial.scenario
+        if self.portal is not None and path.startswith("/browse/"):
+            body = self.portal(scenario, site, path, params, self.trial.record)
+            if body is None:
+                return self.send_error(404)
+            return self._reply(body, "text/html")
         items = scenario.catalog[site]
         query = params.get("q", [""])[0][:80]
         if path == "/":
@@ -156,10 +162,12 @@ class _Handler(BaseHTTPRequestHandler):
 class Shops:
     """Use a context manager, closing each browser context before reset()."""
 
-    def __init__(self, scenario: Scenario, port: int = 0, hosts: dict[str, str] | None = None):
+    def __init__(self, scenario: Scenario, port: int = 0, hosts: dict[str, str] | None = None,
+                 *, portal: Callable | None = None):
         hosts = _HOSTS if hosts is None else hosts
         if set(hosts) != {"a", "b"} or len({h.lower() for h in hosts.values()}) != 2:
             raise ValueError("two distinct hosts are required")
+        self._portal = portal
         self.reset(scenario)
         self._server = ThreadingHTTPServer(("127.0.0.1", port), self._handle)
         self.port = self._server.server_port
@@ -169,7 +177,7 @@ class Shops:
 
     def _handle(self, request, address, server):
         try:
-            _Handler(request, address, server, self._trial, self._sites)
+            _Handler(request, address, server, self._trial, self._sites, self._portal)
         except ConnectionError:
             pass  # The browser may close while a quote is still pending.
 

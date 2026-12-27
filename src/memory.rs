@@ -14,7 +14,7 @@ use std::{
 };
 
 mod knowledge;
-pub use knowledge::Query;
+pub use knowledge::{Observation, Query};
 
 fn now() -> u64 {
     SystemTime::now()
@@ -111,7 +111,10 @@ impl Scope {
         };
         if !key(&self.workspace)
             || !key(&self.identity)
-            || self.capability != "public-quote"
+            || !matches!(
+                self.capability.as_str(),
+                "public-quote" | "public-discovery"
+            )
             || host.len() > 253
             || host.split('.').any(|s| {
                 s.is_empty()
@@ -529,6 +532,9 @@ impl Store {
             return Err("stored jobs require auto selection and no external path");
         }
         job.scope.validate()?;
+        if job.scope.capability != "public-quote" {
+            return Err("observation scopes cannot execute actions");
+        }
         let (book, lease) = if matches!(policy, Policy::Off | Policy::Lexical | Policy::Effect) {
             (Book::default(), None)
         } else {
@@ -624,12 +630,20 @@ impl Store {
             "enable" => book.disabled = false,
             "dream" => {
                 let before = book.inspect();
-                status = book.compile();
+                status = if scope.capability == "public-discovery" {
+                    "observations"
+                } else {
+                    book.compile()
+                };
                 let nonce: String = self
                     .db
                     .query_row("SELECT lower(hex(randomblob(16)))", [], |r| r.get(0))
                     .map_err(|_| DB_ERROR)?;
-                let published = book.publish(nonce);
+                let published = if scope.capability == "public-discovery" && !book.disabled {
+                    book.history.publish_observed(nonce)
+                } else {
+                    book.publish(nonce)
+                };
                 if !published && before == book.inspect() {
                     return Ok(json!({"status":status,"changed":false,"book":before}));
                 }
@@ -652,6 +666,18 @@ impl Store {
         for row in rows {
             let (origin, raw) = row.map_err(|_| DB_ERROR)?;
             let book: Book = serde_json::from_str(&raw).map_err(|_| "invalid memory record")?;
+            if scope.capability == "public-discovery" {
+                if !book.disabled {
+                    let scoped = Scope {
+                        origin,
+                        ..scope.clone()
+                    };
+                    if let Some(site) = book.history.site(&scoped) {
+                        sites.push(site);
+                    }
+                }
+                continue;
+            }
             if let Some(last) = book.active().map(|v| v.last_verified).max() {
                 sites.push(
                     json!({"origin":origin,"role":"public-quote","last_verified":last,
@@ -659,6 +685,9 @@ impl Store {
                     "outputs":["sku","price","version"],"effect":"read"}),
                 );
             }
+        }
+        if scope.capability == "public-discovery" {
+            return Ok(knowledge::relations(sites));
         }
         // The harness must still establish that two fresh offers are comparable.
         let relations = if sites.len() < 2 {

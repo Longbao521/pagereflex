@@ -10,6 +10,10 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
+mod observed;
+pub(super) use observed::relations;
+pub use observed::Observation;
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Query {
@@ -41,6 +45,8 @@ struct Run {
     time: u64,
     version: Option<u64>,
     evidence: Evidence,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    subject: Option<String>,
     injected: Option<Value>,
 }
 
@@ -73,6 +79,7 @@ impl History {
             time: super::now(),
             version,
             evidence,
+            subject: None,
             injected,
         });
         if self.runs.len() > LIMIT {
@@ -145,25 +152,29 @@ impl History {
             .map(|r| &r.evidence)
             .collect();
         card["observations"] = json!(examples.len());
-        // Derive the observed variation from source runs, never a fixed number of clicks.
-        let depth = |e: &&Evidence| e.steps.iter().filter(|s| **s == Step::NextPage).count();
-        card["observed"] = match page.role.as_str() {
-            "pagination" | "results" => json!({
-                "min_next":examples.iter().map(depth).min(),
-                "max_next":examples.iter().map(depth).max(),
-                "paged":examples.iter().filter(|e|e.paginated).count()
-            }),
-            "options" | "detail" => json!({
-                "linked_openings":examples.iter().filter(|e|e.linked_options).count(),
-                "via_capacity":examples.iter().filter(|e|e.steps.contains(&Step::ChooseCapacity)).count()
-            }),
-            "quote" => {
-                json!({"sku_or_version_changed":examples.iter().filter(|e|e.quote_changed).count()})
-            }
-            _ => {
-                json!({"reached_detail":examples.iter().filter(|e|e.steps.contains(&Step::OpenModel)).count()})
-            }
-        };
+        if scope.capability == "public-discovery" {
+            self.decorate(page, &mut card);
+        } else {
+            // Derive the observed variation from source runs, never a fixed number of clicks.
+            let depth = |e: &&Evidence| e.steps.iter().filter(|s| **s == Step::NextPage).count();
+            card["observed"] = match page.role.as_str() {
+                "pagination" | "results" => json!({
+                    "min_next":examples.iter().map(depth).min(),
+                    "max_next":examples.iter().map(depth).max(),
+                    "paged":examples.iter().filter(|e|e.paginated).count()
+                }),
+                "options" | "detail" => json!({
+                    "linked_openings":examples.iter().filter(|e|e.linked_options).count(),
+                    "via_capacity":examples.iter().filter(|e|e.steps.contains(&Step::ChooseCapacity)).count()
+                }),
+                "quote" => {
+                    json!({"sku_or_version_changed":examples.iter().filter(|e|e.quote_changed).count()})
+                }
+                _ => {
+                    json!({"reached_detail":examples.iter().filter(|e|e.steps.contains(&Step::OpenModel)).count()})
+                }
+            };
+        }
         card["last_verified"] = json!(self
             .runs
             .iter()
@@ -231,6 +242,7 @@ impl Book {
     pub(super) fn notes(&self) -> Value {
         // Negative outcomes remain inspectable without being promoted to recipes.
         json!(self.history.runs.iter().map(|r|{
+            if r.subject.is_some() {return r.observation_note();}
             let v=self.versions.iter().find(|v|Some(v.id)==r.version);
             json!({"run":r.id,"outcome":r.evidence.outcome,"route":r.evidence.route,
                 "steps":r.evidence.steps,"version":r.version,
@@ -367,18 +379,23 @@ impl Book {
             .map(|t| &t.subject)
             .collect::<BTreeSet<_>>();
         let effect_ready = independent.len() >= 3 && !self.effect_blocked;
+        self.history.install(pages, effect_ready, nonce)
+    }
+}
+
+impl History {
+    fn install(&mut self, pages: Vec<Page>, effect_ready: bool, nonce: String) -> bool {
         if pages.is_empty() {
-            return self.history.edition.take().is_some();
+            return self.edition.take().is_some();
         }
         if self
-            .history
             .edition
             .as_ref()
             .is_some_and(|e| e.pages == pages && e.effect_ready == effect_ready)
         {
             return false;
         }
-        self.history.edition = Some(Edition {
+        self.edition = Some(Edition {
             id: nonce,
             pages,
             effect_ready,
@@ -416,7 +433,9 @@ impl Store {
         let (book, _) = self.read(scope)?;
         if !book.disabled {
             if let Some(r) = book.history.runs.iter().find(|r| r.id == id) {
-                return Ok(json!(r));
+                let mut result = json!(r);
+                result.as_object_mut().unwrap().remove("subject");
+                return Ok(result);
             }
         }
         Err("evidence unavailable")

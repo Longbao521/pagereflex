@@ -17,6 +17,8 @@ class _NoRedirect(HTTPRedirectHandler):
 class Planner:
     """One independent, metered request per decision. No automatic retries."""
 
+    request_timeout = 30
+
     def __init__(self, endpoint: str, model: str):
         match = re.fullmatch(
             r"http://(?:127\.0\.0\.1|localhost|\[::1\])(?::([0-9]{1,5}))?/v1/chat/completions",
@@ -44,7 +46,7 @@ class Planner:
         req = Request(self._endpoint, data=json.dumps(payload, ensure_ascii=False).encode(),
                       headers={"Content-Type": "application/json"})
         try:
-            with self._client.open(req, timeout=30) as response:
+            with self._client.open(req, timeout=self.request_timeout) as response:
                 data = json.loads(response.read(65536))
         except HTTPError as exc:
             exc.close()

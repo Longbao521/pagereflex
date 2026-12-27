@@ -2,6 +2,7 @@
 //! model access. Neither endpoint nor credentials are part of an action recipe.
 use serde::{Deserialize, Serialize};
 
+pub mod discovery;
 mod dream;
 mod evidence;
 pub mod memory;

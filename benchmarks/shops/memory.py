@@ -35,6 +35,17 @@ class Memory:
     def __enter__(self):
         return self
 
+    def observe(self, scope, subject, visit):
+        """Record a trusted read-only visit. Never pass the graded answer to discovery."""
+        if self.policy not in ("exact", "dream", "wiki"):
+            raise ValueError("learning disabled")
+        data = dict(scope=scope, subject=subject, verified=visit["verified"],
+                    snapshots=visit["snapshots"], actions=visit["actions"])
+        note = manage(self.binary, self.path, "observe", data)
+        if note["outcome"] == "verified":
+            self.verified(scope)
+        return note
+
     def receive(self, index):
         self.index = index
         if self.on_context is not None:

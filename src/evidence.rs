@@ -20,6 +20,9 @@ pub(crate) struct Evidence {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum Event {
+    Surface {
+        fingerprint: crate::discovery::Fingerprint,
+    },
     Context {
         acknowledged: bool,
     },
@@ -108,6 +111,7 @@ pub(crate) enum Verification {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Reason {
     QuoteVerified,
+    ObservationVerified,
     StockOut,
     VerifierRejected,
     VerifierInterrupted,

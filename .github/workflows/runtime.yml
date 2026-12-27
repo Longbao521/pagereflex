@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [runtime, wiki]
+        suite: [runtime, wiki, routing]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -50,6 +50,12 @@ jobs:
         run: |
           python -m benchmarks.shops.knowledge --driver agent-browser --db "$RUNNER_TEMP/knowledge.sqlite"
           python -m benchmarks.shops.wiki --driver agent-browser
+      - name: Check role discovery on new products and layouts
+        if: matrix.suite == 'routing' && github.event_name == 'pull_request'
+        run: python -m benchmarks.shops.routing --discovery-only
+      - name: Compare source selection with no memory, full Wiki and scoped pointers
+        if: matrix.suite == 'routing' && github.event_name != 'pull_request'
+        run: bash benchmarks/shops/with_qwen.sh python -m benchmarks.shops.routing
       - name: Reopen persistent experience with a new host process
         if: matrix.suite == 'runtime'
         run: |

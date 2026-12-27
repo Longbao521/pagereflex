@@ -76,6 +76,9 @@ fn run(route: &mut &'static str) -> Result<Value> {
     if let [mode, command, path] = args.as_slice() {
         if mode == "memory" {
             let store = Store::open(path)?;
+            if command == "observe" {
+                return store.observe(read()?);
+            }
             if matches!(command.as_str(), "inject" | "resolve" | "evidence") {
                 let req: Request = read()?;
                 return match command.as_str() {

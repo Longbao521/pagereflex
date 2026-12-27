@@ -1,0 +1,234 @@
+//! The host provides visible nodes and a verdict, never a page role or a site mapping.
+use pagereflex::{
+    memory::{Observation, Query, Store},
+    Scope,
+};
+use serde_json::{from_value, json, Value};
+use std::{fs, path::PathBuf};
+
+struct Db(PathBuf);
+impl Db {
+    fn new() -> Self {
+        let dir = std::env::temp_dir().join(format!(
+            "pr-observe-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        fs::create_dir(&dir).unwrap();
+        Self(dir)
+    }
+    fn open(&self) -> Store {
+        Store::open(self.0.join("book.sqlite")).unwrap()
+    }
+}
+impl Drop for Db {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn scope(origin: &str) -> Scope {
+    from_value(json!({"workspace":"team","identity":"guest","origin":origin,"capability":"public-discovery"})).unwrap()
+}
+
+fn observation(scope: &Scope, name: &str, reviews: bool) -> Value {
+    let n = |group, role: &str, name: &str| json!({"group":group,"role":role,"name":name});
+    let home = vec![n(1, "searchbox", ""), n(1, "button", "Go")];
+    let mut list = home.clone();
+    list.extend([n(2, "link", "Other A3"), n(2, "link", name)]);
+    let mut detail = vec![n(3, "heading", name), n(3, "output", "€612.95")];
+    if reviews {
+        detail.extend([
+            n(4, "listitem", "★★★★☆ private comment"),
+            n(5, "listitem", "★★★☆☆ second review"),
+        ]);
+    } else {
+        detail.extend([
+            n(4, "term", "weight"),
+            n(4, "definition", "132 g"),
+            n(5, "term", "battery"),
+            n(5, "definition", "2 h"),
+        ]);
+    }
+    json!({"scope":scope,"subject":name,"verified":true,
+           "snapshots":[home,list,detail],"actions":["fill_model","search","open_model"]})
+}
+
+fn record(store: &Store, raw: Value) -> Value {
+    store.observe(from_value(raw).unwrap()).unwrap()
+}
+
+fn train(store: &Store, site: &Scope, reviews: bool) {
+    for name in ["Secret X1", "Secret X2"] {
+        record(store, observation(site, name, reviews));
+    }
+    store.manage("dream", site).unwrap();
+}
+
+fn pointer(store: &Store, site: &Scope, tag: &str) -> String {
+    let query = Query {
+        tag: Some(tag.into()),
+        ..Query::default()
+    };
+    let index = store.inject(site, &query).unwrap();
+    index["groups"][0]["pointer"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn duplicate_subjects_rejections_and_wrong_headings_do_not_teach() {
+    let db = Db::new();
+    let store = db.open();
+    let site = scope("https://a.test");
+    let first = observation(&site, "Secret X1", true);
+    let mut invalid = observation(&site, "Secret X2", true);
+    let mut forged = first.clone();
+    forged["role"] = json!("specs");
+    assert!(from_value::<Observation>(forged).is_err());
+    record(&store, first.clone());
+    store.manage("dream", &site).unwrap();
+    assert_eq!(store.manage("wiki", &site).unwrap()["pages"], json!([]));
+    record(&store, first);
+    invalid["verified"] = json!(false);
+    assert_eq!(record(&store, invalid.clone())["outcome"], "failed");
+    invalid["verified"] = json!(true);
+    invalid["subject"] = json!("Secret X3");
+    assert_eq!(record(&store, invalid)["outcome"], "failed");
+    store.manage("dream", &site).unwrap();
+    assert_eq!(store.manage("wiki", &site).unwrap()["pages"], json!([]));
+    let raw = store.evidence(&site, 1).unwrap();
+    assert_eq!(
+        raw["evidence"]["events"][2]["fingerprint"]["rated_items"],
+        2
+    );
+    assert!(raw.get("subject").is_none());
+    let notes = store.manage("notes", &site).unwrap();
+    assert_eq!(notes[0]["reusable"], false);
+    assert_eq!(notes[2]["outcome"], "failed");
+    let disk = fs::read(db.0.join("book.sqlite")).unwrap();
+    let stored = String::from_utf8_lossy(&disk);
+    let public = json!([notes, raw]).to_string();
+    for text in ["Secret X", "private comment", "€612.95"] {
+        assert!(!stored.contains(text));
+        assert!(!public.contains(text));
+    }
+}
+
+#[test]
+fn discover_edges_and_conditional_relations_from_independent_sources() {
+    let db = Db::new();
+    let a = scope("https://a.test");
+    let b = scope("https://b.test");
+    train(&db.open(), &a, true);
+    train(&db.open(), &b, false);
+    let store = db.open();
+    let catalog = store.manage("catalog", &a).unwrap();
+    assert_eq!(catalog["sites"].as_array().unwrap().len(), 2);
+    let links = catalog["relations"].as_array().unwrap();
+    let edge = |kind, from, to| {
+        links
+            .iter()
+            .find(|r| r["type"] == kind && r["from"]["role"] == from && r["to"]["role"] == to)
+            .unwrap()
+    };
+    assert!(edge("alternative", "quote", "quote")["requires"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("same_spec")));
+    assert_eq!(
+        edge("complementary", "reviews", "specs")["to"]["origin"],
+        "https://b.test"
+    );
+    let transfer = edge("handoff", "specs", "reviews");
+    assert_eq!(transfer["field"], "model");
+    assert!(transfer["requires"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("allowed_transfer")));
+    assert!(links
+        .iter()
+        .all(|r| r["type"] != "handoff" || r["from"]["role"] == "specs"));
+    let read = |tag| store.resolve(&a, &pointer(&store, &a, tag)).unwrap();
+    let review = read("comments");
+    assert_eq!(review["observed"]["distinct_subjects"], 2);
+    assert_eq!(review["sources"], json!([1, 2]));
+    assert_eq!(review["edges"], json!([]));
+    assert!(review["observed"]["same_screen"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("quote")));
+    assert!(read("results")["edges"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("detail")));
+}
+
+#[test]
+fn revocation_is_immediate_and_republication_needs_two_new_matching_subjects() {
+    let db = Db::new();
+    let store = db.open();
+    let site = scope("https://a.test");
+    train(&store, &site, true);
+    let old = pointer(&store, &site, "reviews");
+    assert_eq!(store.manage("dream", &site).unwrap()["changed"], false);
+    assert!(store.resolve(&site, &old).is_ok());
+    for (field, other) in [
+        ("identity", "second"),
+        ("workspace", "second"),
+        ("capability", "public-quote"),
+        ("origin", "https://b.test"),
+    ] {
+        let mut value = json!(site);
+        value[field] = json!(other);
+        let foreign = from_value(value).unwrap();
+        assert!(store.resolve(&foreign, &old).is_err());
+        if field != "origin" {
+            assert_eq!(
+                store.manage("catalog", &foreign).unwrap()["sites"],
+                json!([])
+            );
+        }
+    }
+    record(&store, observation(&site, "Secret X3", false));
+    assert!(store.resolve(&site, &old).is_err());
+    store.manage("dream", &site).unwrap();
+    assert_eq!(store.manage("catalog", &site).unwrap()["sites"], json!([]));
+    record(&store, observation(&site, "Secret X4", false));
+    store.manage("dream", &site).unwrap();
+    let new = pointer(&store, &site, "specs");
+    assert_eq!(
+        store.resolve(&site, &new).unwrap()["sources"],
+        json!([3, 4])
+    );
+    store.manage("disable", &site).unwrap();
+    assert!(store.resolve(&site, &new).is_err());
+    assert!(store
+        .observe(from_value(observation(&site, "Secret X5", false)).unwrap())
+        .is_err());
+    assert_eq!(store.manage("catalog", &site).unwrap()["sites"], json!([]));
+    store.manage("enable", &site).unwrap();
+    store.manage("dream", &site).unwrap();
+    assert!(store.resolve(&site, &new).is_err());
+    assert_ne!(new, pointer(&store, &site, "specs"));
+}
+
+#[test]
+fn recommendations_on_earlier_pages_are_not_target_capabilities() {
+    let db = Db::new();
+    let store = db.open();
+    let site = scope("https://b.test");
+    for name in ["Secret X1", "Secret X2"] {
+        let mut raw = observation(&site, name, false);
+        let promo = observation(&site, "Advert X4", true);
+        raw["snapshots"][0]
+            .as_array_mut()
+            .unwrap()
+            .extend(promo["snapshots"][2].as_array().unwrap().iter().cloned());
+        let note = record(&store, raw);
+        assert_eq!(note["screens"][0], json!(["search"]));
+    }
+    store.manage("dream", &site).unwrap();
+    let wiki = store.manage("wiki", &site).unwrap();
+    let pages = wiki["pages"].as_array().unwrap();
+    assert!(pages.iter().any(|p| p["role"] == "specs"));
+    assert!(pages.iter().all(|p| p["role"] != "reviews"));
+}
