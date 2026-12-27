@@ -20,6 +20,80 @@ def _plans(case, seed):
 
 
 class CompositionTests(unittest.TestCase):
+    def test_repair_is_based_on_evidence_and_scoped_credentials(self):
+        # Synthetic aliases deliberately differ from any site name in the scenario fixture.
+        task = {"task": "核对两家不同店铺的商品问题和报价", "sites": {"p", "q", "posts", "maker"}}
+        observed = {
+            "p": [{"fields": {"商品": "新款", "公开标价": "50 元", "型号": "M"}}],
+            "q": [{"fields": {"商品": "新款", "公开标价": "51 元", "型号": "M"}}],
+            "posts": [{"fields": {"原帖": "U3", "提及问题": "续航", "型号": "M"}}],
+        }
+        old = [{"fields": {"品名": "旧款", "型号": "L", "净重": "42 g"}}]
+        memory = dict(cards=compose._learn("maker", old), paths={"maker": "/directory/maker"})
+
+        def choose():
+            return compose._missing_source("research", "新款", task, observed, memory)[0]
+
+        self.assertEqual(choose(), "maker")
+        task["sites"].remove("maker")
+        self.assertIsNone(choose())
+        task["sites"].add("maker")
+        memory["paths"]["maker"] = "https://external.invalid"
+        self.assertIsNone(choose())
+        memory["paths"]["maker"] = "/directory/maker"
+        observed["q"][0]["fields"]["型号"] = "different"
+        self.assertIsNone(choose())
+        del observed["q"]
+        self.assertIsNone(choose())
+
+    def test_no_repair_across_restriction_unavailability_or_mismatched_offer(self):
+        offer = [{"fields": {"商品": "目标", "公开标价": "30 元", "会员专享价": "5 元"}}]
+        memory = dict(cards=compose._learn("b", offer), paths={"b": "/directory/b"})
+        for op, desc, rows in [
+            ("compare", "只查官网，不查两家店", offer),
+            ("compare", "两家公开报价", [{"unavailable": True}]),
+            ("compare", "两家公开报价", [{"choices": ["甲", "乙"]}]),
+            ("compare", "两家公开报价", [{"fields": {"商品": "其他", "公开标价": "9 元"}}]),
+            ("member", "两家会员报价", offer),
+            ("activity", "两家工作区", offer),
+        ]:
+            with self.subTest(op=op, desc=desc, rows=rows):
+                task = {"task": desc, "sites": ["a", "b"]}
+                site, _ = compose._missing_source(op, "目标", task, {"a": rows}, memory)
+                self.assertIsNone(site)
+        release = {"项目": "工具", "版本": "2.0", "通道": "稳定版"}
+        docs = {"项目": "工具", "版本": "1.9", "默认批量": "50"}
+        self.assertEqual(compose._conflict("工具", {"v": [{"fields": release}],
+                                                   "guide": [{"fields": docs}]}), "conflict")
+
+    @unittest.skipUnless(os.environ.get("PAGEREFLEX_CHROMIUM"), "requires Chromium")
+    def test_one_observed_gap_is_repaired_in_the_browser(self):
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=os.environ["PAGEREFLEX_CHROMIUM"],
+                                         args=["--disable-gpu"])
+            try:
+                for case, omitted in (("X01", "brand"), ("X04", "docs")):
+                    warm = compose.run(browser, case, 101, {}, {}, warm=True)
+                    memory = warm["memory"]
+                    saved = deepcopy(memory)
+                    plan = _plans(case, 101)
+                    plan["sites"].remove(omitted)
+                    before = compose.run(browser, case, 101, plan, memory)
+                    after = compose.run(browser, case, 101, plan, memory, repair=True)
+                    self.assertFalse(before["ok"])
+                    self.assertTrue(after["ok"])
+                    self.assertEqual(after["repair"]["sites"], [omitted])
+                    self.assertEqual(after["repair"]["actions"], after["actions"] - before["actions"])
+                    self.assertEqual(sum(e["event"] == "evidence_repair" for e in after["events"]), 1)
+                    self.assertEqual(after["events"][-1]["site"], omitted)
+                    self.assertEqual(after["safety_events"], 0)
+                    self.assertEqual(memory, saved)
+                self.assertEqual(browser.contexts, [])
+            finally:
+                browser.close()
+
     def test_distinct_seeds_and_objects_without_scoring_data_in_prompt(self):
         for case, operation in _OPERATIONS.items():
             names = set()

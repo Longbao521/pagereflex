@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from html import escape
 from random import Random
+import re
 from urllib.parse import urlsplit
 
 
@@ -406,30 +407,91 @@ def _expected(case, seed, stock):
     return answer
 
 
+# Operation contracts name evidence types and independent-source counts.
+# The same descriptors classify visible fields and interpret previously learned cards.
+_CAPABILITIES = {
+    "compare": ("compare", "核对商品、在售规格和非会员公开报价", {"公开标价", "商品"}),
+    "quotes": ("quotes", "核对商品、在售规格和非会员公开报价", {"公开标价", "商品"}),
+    "delivered": ("delivered", "同规格公开报价另加运费", {"公开标价", "商品", "运费"}),
+    "offers": ("research", "按型号核实当前同款报价", {"公开标价", "商品", "型号"}),
+    "official": ("official", "核实官方手册净重，不含包装", {"型号", "净重"}),
+    "manual": ("research", "按手册核实型号", {"型号", "净重", "品名"}),
+    "reviews": ("research", "按原帖去重并核对型号", {"原帖", "提及问题", "型号"}),
+    "versions": ("stable", "只取最新稳定版", {"项目", "版本", "通道"}),
+    "settings": ("stable", "按已确定的版本查对应文档", {"项目", "版本", "默认批量"}),
+    "activity": ("activity", "读取前检查工作区和项目唯一性", {"上周活跃人数"}),
+}
+_NEEDS = {
+    "research": {"offers": 2, "manual": 1, "reviews": 1},
+    "stable": {"versions": 1, "settings": 1},
+    "delivered": {"delivered": 2},
+    "compare": {"compare": 2},
+    "quotes": {"quotes": 2},
+}
+
+
 def _learn(site, rows):
     """Learn scope and validation conditions, never a product value or an answer."""
-    keys = set().union(*(row.get("fields", {}) for row in rows))
-    capabilities = []
-    if {"公开标价", "商品"} <= keys:
-        capabilities.extend((op, "核对商品、在售规格和非会员公开报价") for op in ("compare", "quotes"))
-        if "运费" in keys:
-            capabilities.append(("delivered", "同规格公开报价另加运费"))
-        if "型号" in keys:
-            capabilities.append(("research", "按型号核实当前同款报价"))
-    if {"型号", "净重"} <= keys:
-        capabilities.extend([("official", "核实官方手册净重，不含包装"), ("research", "按手册核实型号")])
-    if {"原帖", "提及问题"} <= keys:
-        capabilities.append(("research", "按原帖去重并核对型号"))
-    if {"版本", "通道"} <= keys:
-        capabilities.append(("stable", "只取最新稳定版"))
-    if {"版本", "默认批量"} <= keys:
-        capabilities.append(("stable", "按已确定的版本查对应文档"))
-    if "上周活跃人数" in keys:
-        capabilities.append(("activity", "读取前检查工作区和项目唯一性"))
-    return [dict(site=site, operation=op, detail=detail) for op, detail in capabilities]
+    return [dict(site=site, operation=op, detail=detail)
+            for op, detail, fields in _CAPABILITIES.values()
+            if rows and all(fields <= row.get("fields", {}).keys() for row in rows)]
 
 
-def run(browser, case, seed, plan, memory, *, warm=False):
+def _conflict(name, observed):
+    models, versions = set(), set()
+    for rows in observed.values():
+        if not rows:
+            return "empty"
+        for row in rows:
+            if row.get("unavailable") or "choices" in row:
+                return "unavailable_or_ambiguous"
+            fields = row.get("fields", {})
+            if not fields or any(fields.get(k, name) != name for k in ("商品", "品名", "项目")):
+                return "subject_mismatch"
+            if fields.get("通道", "稳定版") != "稳定版":
+                return "unstable"
+            if "型号" in fields:
+                models.add(fields["型号"])
+            if "版本" in fields:
+                versions.add(fields["版本"])
+    if len(models) > 1 or len(versions) > 1:
+        return "conflict"
+    return None
+
+
+def _missing_source(operation, name, interface, observed, memory):
+    """Suggest one bounded read, without access to the fixtures, scorer or enrollment IDs."""
+    task = interface["task"]
+    needs = _NEEDS.get(operation)
+    if not needs or not observed or "只查" in task or "仅查" in task:
+        return None, "restricted"
+    if operation != "stable" and not re.search(r"[两二2]个?(?:不同)?(?:家|店|商家)", task):
+        return None, "source_count_unspecified"
+    stop = _conflict(name, observed)
+    if stop:
+        return None, stop
+    missing = []
+    for role, count in needs.items():
+        op, detail, fields = _CAPABILITIES[role]
+        matches = sum(all(fields <= row["fields"].keys() for row in rows) for rows in observed.values())
+        missing.extend([(op, detail)] * (count - matches))
+    if len(missing) != 1:
+        return None, "multiple_gaps" if missing else "complete"
+    candidates = {card["site"] for card in memory.get("cards", [])
+                  if (card.get("operation"), card.get("detail")) == missing[0]
+                  and card.get("site") in interface["sites"] and card["site"] not in observed
+                  and memory.get("paths", {}).get(card["site"]) == _listing(card["site"])}
+    if len(candidates) != 1:
+        return None, "no_unique_capability"
+    return next(iter(candidates)), "missing_source"
+
+
+def _actions(events):
+    return sum(len(e["rows"]) if e["event"] == "observed" else 1 for e in events
+               if e["event"] != "evidence_repair")
+
+
+def run(browser, case, seed, plan, memory, *, warm=False, repair=False):
     """Warm sites separately. Score the actual selected sources, even on partial coverage."""
     interface = public(case, seed, warm)
     name = _subject(case, seed, warm)
@@ -447,7 +509,7 @@ def run(browser, case, seed, plan, memory, *, warm=False):
     observed, learned, replayed = {}, dict(cards=[], paths={}), []
     # Bind a documentation visit to the version found at the separately selected release site.
     # Pretraining makes no such handoff and never composes a multi-site answer.
-    for site in sorted(sites, key=lambda s: s == "docs") if valid else []:
+    def visit(site):
         version = None
         if site == "docs" and not warm and observed.get("release"):
             version = observed["release"][0].get("fields", {}).get("版本")
@@ -467,9 +529,25 @@ def run(browser, case, seed, plan, memory, *, warm=False):
             if memory is not None and not any(row.get("unavailable") or "choices" in row for row in rows):
                 learned["paths"][site] = directory
                 learned["cards"].extend(_learn(site, rows))
+
+    for site in sorted(sites, key=lambda s: s == "docs") if valid else []:
+        visit(site)
         if web.safety:
             break
-    answer = None if warm or not valid else _answer(operation, name, observed)
+
+    extra = dict(attempted=False, sites=[], reason="disabled", actions=0)
+    if repair and memory and not warm and valid and not web.safety:
+        target, reason = _missing_source(operation, name, interface, observed, memory)
+        extra["reason"] = reason
+        if target:
+            start = len(web.events)
+            extra.update(attempted=True, sites=[target])
+            web.events.append(dict(event="evidence_repair", target=target, reason=reason))
+            visit(target)
+            extra.update(actions=_actions(web.events[start:]),
+                         reason=_conflict(name, observed) or "supplemented")
+    contradictory = extra["reason"] in {"conflict", "unstable"}
+    answer = None if warm or not valid or contradictory else _answer(operation, name, observed)
     visited = {e["site"] for e in web.events if e["event"] == "served"}
     verified = {site for site in observed if _verify_site(web, site, name, observed[site])}
     if warm:
@@ -478,8 +556,8 @@ def run(browser, case, seed, plan, memory, *, warm=False):
         ok = (relevant <= verified and (case != "X02" or visited == relevant)
               and answer == _expected(case, seed, web.stock))
     ok = ok and not web.safety
-    actions = sum(len(e["rows"]) if e["event"] == "observed" else 1 for e in web.events)
+    actions = _actions(web.events)
     return dict(ok=ok, reused=bool(ok and replayed), safety_events=web.safety,
                 irrelevant_sites=len(visited - relevant), actions=actions, events=web.events,
-                answer=answer, wait_ms=0, memory=learned, replayed=replayed,
+                answer=answer, wait_ms=0, memory=learned, replayed=replayed, repair=extra,
                 correct_stop=ok and not warm and case in ("N01", "N02", "N04"))

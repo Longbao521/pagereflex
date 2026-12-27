@@ -76,6 +76,28 @@ def public(case: str, seed: int, warm: bool = False) -> dict:
                 operations=dict(operations))
 
 
+# Distinguish slot types even if the surrounding wording happens to be identical.
+# Unknown shapes never generalize.
+_SLOTS = {
+    "model": r"晴川 R[1-9][0-9]{0,3}",
+    "date": r"(?:[1-9]|1[012]) 月 (?:[1-9]|[12][0-9]|3[01]) 日",
+    "quarter": r"[一二三四]季度",
+    "report": r"报告 [A-Z]",
+    "month": r"(?:十[一二]?|[一二三四五六七八九])月",
+    "literal": r"蔚蓝仓|稳定版",
+}
+
+
+def binding(case, seed, warm=False):
+    """Trusted public task parameters. Never choose an operation from the fixture."""
+    task, target = _inputs(case, seed, warm)
+    menu = public(case, seed, warm)
+    site, = menu["sites"]
+    return dict(workspace="suite", identity="guest", origin=f"https://{site}.test",
+                site=site, slots=_SLOTS.copy(),
+                task=task, target=target, effect="read", allowed=sorted(menu["operations"]))
+
+
 def _link(path, text):
     return f'<a href="{escape(path, quote=True)}">{escape(text)}</a>'
 
@@ -260,8 +282,9 @@ class _Site:
 class _Visit:
     """A site adapter. It sees public parameters and live controls, never server facts."""
 
-    def __init__(self, page, scope, target, memory, events):
+    def __init__(self, page, scope, target, memory, events, replay_only=False):
         self.page, self.events = page, events
+        self.replay_only = replay_only
         recipe = ()
         if memory and memory.get("scope") == asdict(scope):
             recipe = tuple(Action(**a) for a in memory.get("steps", []))
@@ -283,6 +306,8 @@ class _Visit:
         before = self.walk.hits
 
         def decide():
+            if self.replay_only:
+                raise Stop("replay_miss")
             for action in allowed:
                 if self.walk.params.get(action.name, action.name) in names:
                     return action
@@ -350,6 +375,9 @@ class _Visit:
             self.act(service.alternative)
         else:
             raise Stop("unapproved operation")
+        if self.replay_only and self.walk.hits != len(self.walk.prior):
+            self.walk.drift = self.walk.hits
+            raise Stop("replay_miss")
         article = page.locator('article[aria-busy="false"]:visible')
         article.wait_for()
         keys = article.locator("dt:visible").all_inner_texts()
@@ -383,7 +411,7 @@ def _verified(site, answer):
     return True
 
 
-def run(browser, case, seed, plan, memory, *, warm=False):
+def run(browser, case, seed, plan, memory, *, warm=False, replay_only=False):
     site = _Site(case, seed, warm)
     service = site.service
     if warm and not plan:
@@ -402,7 +430,7 @@ def run(browser, case, seed, plan, memory, *, warm=False):
         page.set_default_timeout(4000)
         if case == "R03" and len(ctx.pages) == 1 and not ctx.cookies() and page.url == "about:blank":
             site.events.append(dict(event="fresh_session"))
-        driver = _Visit(page, scope, site.target, memory, site.events)
+        driver = _Visit(page, scope, site.target, memory, site.events, replay_only)
         try:
             result["answer"] = driver.visit(service, site.target, warm and case == "R04")
         except Stop as exc:

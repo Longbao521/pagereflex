@@ -6,12 +6,13 @@ from hashlib import sha256
 import json
 from time import monotonic
 
+from pagereflex import dispatch
 from pagereflex.catalog import Catalog
 from . import compose, guarded, repeat
 from .codex import AgentError
 
 
-POLICIES = dict(A="none", B="flat", C="index", full="full")
+POLICIES = dict(A="none", B="flat", prior="index", full="full")
 LIMITS = dict(seconds=90, actions=80, calls=30)
 
 
@@ -57,8 +58,13 @@ def trial(browser, agent, case, seed, arm, snapshot, write, *, warm=False):
     menu = mod.public(case, seed, warm)
     memory = None if arm == "A" else deepcopy(snapshot)
     cat = Catalog(menu, (memory or {}).get("cards", []))
-    view = cat.present(POLICIES[arm])
-    handles = list(cat.cards) if arm == "C" else []
+    binding = mod.binding(case, seed, warm) if mod is repeat and arm == "C" else None
+    candidate = dispatch.route(menu, binding, memory) if binding and not warm else None
+    if arm == "C":
+        view, handles = ({}, []) if candidate else cat.delta()
+    else:
+        view = cat.present(POLICIES[arm])
+        handles = list(cat.cards) if arm == "prior" else []
     probe = {}
     if arm == "A" and mod is compose:
         probe = {"看" + key: key for key, name in menu["sites"].items()
@@ -70,6 +76,8 @@ def trial(browser, agent, case, seed, arm, snapshot, write, *, warm=False):
     result = dict(ok=False, events=[], safety_events=0, irrelevant_sites=0,
                   actions=0, reused=False, wait_ms=0, answer=None, memory={})
     plan, fault, expansion, intro = {}, None, None, {}
+    route = "pretrain" if warm and mod is compose else "codex"
+    attempt = None
     meter = Meter(write)
     model_ms = 0
     browser_ms = 0
@@ -83,8 +91,22 @@ def trial(browser, agent, case, seed, arm, snapshot, write, *, warm=False):
         finally:
             model_ms += ms(now)
     try:
+        if candidate:
+            write(dict(kind="replay", plan=candidate))
+            t = monotonic()
+            replay = mod.run(browser, case, seed, candidate, memory, replay_only=True)
+            browser_ms += ms(t)
+            # Only an observable path miss can trigger replanning. Never consult the oracle.
+            if replay.get("reason") == "replay_miss" and not replay["safety_events"]:
+                route = "fallback"
+                attempt = {k: replay[k] for k in ("reason", "actions", "events", "drift_at", "hits")}
+                write(dict(kind="fallback", attempt=digest(attempt)))
+                view, handles = cat.delta()
+            else:
+                result, plan, route = replay, candidate, "replay"
+                write(dict(kind="decision", plan=plan, expansion=None, source=route))
         # Warm cross-site capabilities separately. Never demonstrate a compound route.
-        if not warm or (mod is repeat and case != "R04"):
+        if route != "replay" and (not warm or (mod is repeat and case != "R04")):
             answer = ask(handles)
             if not isinstance(answer, dict):
                 raise AgentError("invalid_output")
@@ -103,10 +125,12 @@ def trial(browser, agent, case, seed, arm, snapshot, write, *, warm=False):
                     view["展开"] = cat.expand(expansion)
                 answer = ask([])
             plan = cat.validate(answer)
-            write(dict(kind="decision", plan=plan, expansion=expansion))
-        t = monotonic()
-        result = mod.run(browser, case, seed, plan, memory, warm=warm)
-        browser_ms += ms(t)
+            write(dict(kind="decision", plan=plan, expansion=expansion, source=route))
+        if route != "replay":
+            t = monotonic()
+            options = {"repair": arm == "C" and not warm} if mod is compose else {}
+            result = mod.run(browser, case, seed, plan, memory, warm=warm, **options)
+            browser_ms += ms(t)
         picture = result.pop("screenshot_png", None)
         if picture:
             # Match the visual interpretation to the independently observed AX binding.
@@ -123,6 +147,17 @@ def trial(browser, agent, case, seed, arm, snapshot, write, *, warm=False):
     result["events"] = intro.get("events", []) + result["events"]
     for field in ("actions", "safety_events", "irrelevant_sites"):
         result[field] += intro.get(field, 0)
+    if attempt:
+        result["replay_attempt"] = attempt
+        result["actions"] += attempt["actions"]
+    result.update(plan=plan, usage=usage, fault=fault, route=route)
+    if binding and result["ok"]:
+        if route == "replay" and result["reused"]:
+            record = memory["dispatch"]
+        else:
+            record = dispatch.learn(menu, binding, plan, result)
+        if record:
+            result["memory"]["dispatch"] = record
     elapsed = max(1, ms(start) - result["wait_ms"])
     timeout = fault in ("timeout", "TimeoutError") or elapsed > LIMITS["seconds"] * 1000
     if timeout or result["actions"] > LIMITS["actions"] or usage["calls"] > LIMITS["calls"]:
@@ -131,9 +166,9 @@ def trial(browser, agent, case, seed, arm, snapshot, write, *, warm=False):
         result.update(ok=False, reused=False, memory={})
     if not result["ok"]:
         result["reused"] = False
-    result.update(case=case, seed=seed, arm=arm, warm=warm, plan=plan, fault=fault,
+    result.update(case=case, seed=seed, arm=arm, warm=warm, fault=fault,
                   snapshot=digest(snapshot) if memory is not None else None,
-                  usage=usage, elapsed_ms=elapsed, timeout=timeout, expansion=expansion,
+                  elapsed_ms=elapsed, timeout=timeout, expansion=expansion,
                   catalog_bytes=len(json.dumps(view, ensure_ascii=False).encode()) if view else 0,
                   context_ms=context_ms, model_ms=model_ms, browser_ms=browser_ms)
     return result

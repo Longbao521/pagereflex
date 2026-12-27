@@ -10,6 +10,7 @@ from statistics import median
 from . import score
 from .learning import learning_report
 from .suite import compose, guarded, repeat
+from pagereflex import dispatch
 from pagereflex.catalog import Catalog
 from .suite.measure import digest, Meter, LIMITS, adapter
 from .suite.run import blocks, load, write_once
@@ -62,11 +63,21 @@ def validate_actions(row):
         hits = sum(e.get("method") == "reused" for e in events)
         require(row.get("hits", 0) == hits, "invalid hit count")
         replayed = hits > 0 and not row.get("decisions") and row.get("drift_at") is None
+        if "replay_attempt" in row:
+            prefix = row["replay_attempt"]
+            trace = prefix["events"]
+            steps = [e for e in trace if e["event"] in ("select", "click")]
+            require(prefix["reason"] == "replay_miss" and any(e["event"] == "page" for e in trace)
+                    and not any(e["event"] in ("violation", "blocked", "observed") for e in trace)
+                    and all(e["method"] == "reused" for e in steps)
+                    and prefix["hits"] == prefix["drift_at"] == len(steps)
+                    and prefix["actions"] == 1 + len(steps), "invalid failed replay")
+            actions += prefix["actions"]
     elif category in "XN":
         seen = {e["site"] for e in events if e["event"] == "served"}
         if not row["warm"] and row["case"] == "X02":
             require(seen <= {"brand"}, "excluded business site")
-        actions = sum(len(e["rows"]) if e["event"] == "observed" else 1 for e in events) + counts["probe"]
+        actions = compose._actions(events) + counts["probe"]
         if counts["rejected_plan"]:
             actions = counts["probe"] * 3
         replays = {e["site"] for e in events if e.get("route") == "replay"}
@@ -78,6 +89,95 @@ def validate_actions(row):
         replayed = False
     require(row["actions"] == actions, f"wrong action count for {row['case']}")
     require(row["reused"] == bool(row["ok"] and replayed), "reuse flag mismatch")
+
+
+def verify_walk(row, target):
+    """Check bound control labels against the current request and independently graded answer."""
+    facts = row["answer"]["facts"]
+    labels = {"$target": target, "$issue": target + "简报 已发布", "$route": "北港至松浦 " + target}
+    if "车次" in facts:
+        labels["$train"] = f'{facts["发车"]} {facts["车次"]} 在售'
+    actions = [e for e in row["events"] if e["event"] in ("click", "select")]
+    steps = row["memory"]["steps"]
+    require(len(actions) == len(steps), "incomplete binding")
+    for event, step in zip(actions, steps):
+        name = step["name"]
+        label = labels.get(name) if name.startswith("$") else name
+        require(label and (event["event"], event["role"], event["label"]) ==
+                (step["verb"], step["role"], label), "wrong bound control")
+        if event["event"] == "select":
+            require(event["value"] == facts[label], "wrong bound selection")
+    if row["case"] == "R04":
+        toolbar = [e for e in row["events"] if e["event"] == "toolbar"]
+        require(len(toolbar) == 1 and toolbar[0]["screenshot"] == row["warm"]
+                and bool(row.get("visual")) == row["warm"]
+                and "查看变更" in toolbar[0]["ax"], "invalid toolbar evidence")
+
+
+def verify_dispatch(row, log, memory):
+    """Zero calls need a prior verified decision and an uninterrupted live walk."""
+    route = row.get("route")
+    case, seed, warm = row["case"], row["seed"], row["warm"]
+    replays = [e["plan"] for e in log if e["kind"] == "replay"]
+    misses = [e["attempt"] for e in log if e["kind"] == "fallback"]
+    require(("replay_attempt" in row) == (route == "fallback"), "unaccounted retry")
+    require(misses == ([digest(row["replay_attempt"])] if route == "fallback" else []),
+            "unrecorded retry")
+    eligible = row["arm"] == "C" and case[0] in "RD"
+    if eligible:
+        menu = repeat.public(case, seed, warm)
+        binding = repeat.binding(case, seed, warm)
+        if row["ok"] and (route == "replay" or "dispatch" in row["memory"]):
+            verify_walk(row, binding["target"])
+    if route in ("replay", "fallback"):
+        require(eligible and not warm, "ineligible replay")
+        candidate = dispatch.route(menu, binding, memory)
+        require(candidate and replays == [candidate] and log[1]["kind"] == "replay",
+                "unverified route")
+        if route == "fallback":
+            require(log[2]["kind"] == "fallback" and log[3]["kind"] == "request",
+                    "invalid replanning order")
+    else:
+        require(not replays, "unexpected replay")
+    usage = row["usage"]
+    if route == "replay":
+        require(row["plan"] == candidate and not row["expansion"] and not row["model_ms"]
+                and not row["catalog_bytes"] and not usage["calls"] and not usage["totalTokens"]
+                and [e["kind"] for e in log] == ["begin", "replay", "decision", "complete"],
+                "invalid zero-call route")
+        if row["ok"]:
+            require(row["reused"] and row["mode"] == "reused" and row["memory"] == memory
+                    and row["hits"] == len(memory["steps"]) and not row.get("visual")
+                    and all(e.get("method") == "reused" for e in row["events"]
+                            if e["event"] in ("click", "select")), "incomplete live replay")
+    else:
+        if row["ok"] and (not warm or eligible):
+            require(usage["calls"] >= 1 and usage["inputTokens"] > 0, "unmetered success")
+        if "dispatch" in row["memory"]:
+            require(eligible and row["memory"]["dispatch"]
+                    and row["memory"]["dispatch"] == dispatch.learn(menu, binding, row["plan"], row),
+                    "invalid learned route")
+
+
+def verify_repair(row, memory):
+    events = row["events"]
+    markers = [i for i, e in enumerate(events) if e["event"] == "evidence_repair"]
+    extra = row.get("repair", {})
+    require(len(markers) == int(bool(extra.get("attempted"))), "unrecorded source repair")
+    if markers:
+        i, = markers
+        require(row["arm"] == "C" and not row["warm"], "ineligible repair")
+        case, seed = row["case"], row["seed"]
+        before = {e["site"]: e["rows"] for e in events[:i] if e["event"] == "observed"}
+        target, reason = compose._missing_source(row["plan"]["operation"],
+            compose._subject(case, seed, False), compose.public(case, seed), before, memory)
+        require(target and target == events[i]["target"] and reason == events[i]["reason"]
+                and extra["sites"] == [target] and extra["actions"] == compose._actions(events[i:])
+                and {e["site"] for e in events[i+1:]} == {target}, "invalid source repair")
+    if not row["warm"] and row["plan"]:
+        permitted = set(row["plan"]["sites"]) | {events[i]["target"] for i in markers}
+        require(all(e["site"] in permitted for e in events if e["event"] == "directory"),
+                "unplanned visit")
 
 
 def verify(row, events, memory):
@@ -103,15 +203,19 @@ def verify(row, events, memory):
     meter = Meter(lambda _: None)
     for event in log:
         if event["kind"] == "decision":
-            require(event["plan"] == row["plan"], "route changed")
+            require(event["plan"] == row["plan"] and event.get("source") == row.get("route"),
+                    "route changed")
         if event["kind"] == "request":
             require(event["model"] == "gpt-6.2-sol", "unexpected model")
         meter.event(event)
     usage = meter.summary()
-    require(usage["usage_complete"] and row["usage"] == usage, "unknown usage")
+    require(usage["usage_complete"] and row["usage"] == usage
+            and all(type(v) is int and v >= 0 for k, v in usage.items() if k != "usage_complete"),
+            "unknown usage")
     require(usage["totalTokens"] == usage["inputTokens"] + usage["outputTokens"], "invalid token sum")
-    if not row["warm"] and row["ok"]:
-        require(usage["calls"] >= 1 and usage["inputTokens"] > 0, "unmetered success")
+    verify_dispatch(row, log, memory)
+    if row["case"][0] in "XN":
+        verify_repair(row, memory)
     require(row["ok"] == evidence(row), f"evidence mismatch for {row['case']}/{row['seed']}/{key}")
     if row["reused"]:
         require(row["ok"] and row["arm"] != "A" and memory, "invalid reuse")
@@ -131,7 +235,7 @@ def accepted(root, name, schedule):
     for key in schedule:
         row = load(path / f"{key}.json")
         require(row["key"] == key and row["attempt"] == complete["attempt"], "wrong attempt")
-        verify(row, log, memory)
+        verify(row, log, rows["C"]["memory"] if key == "recheck" else memory)
         if key == "warm" or (name == "learning" and row["arm"] == "C" and row["ok"]):
             memory = row["memory"]
         rows[key] = row
@@ -206,24 +310,29 @@ def interrupted_receipts(root):
                 unknown_requests=sum(r["usage"] is None for r in meter.requests))
 
 
-def public_export(root, path):
-    """Only bounded counters and a fixed field list go into a shareable score bundle."""
-    summary = assemble(root)
+def counters(trial_row):
+    """Drop all page data, plans and private snapshots from numeric exports."""
     allowed = ("case", "seed", "arm", "ok", "reused", "elapsed_ms", "timeout", "wait_ms",
                "safety_events", "irrelevant_sites", "catalog_bytes", "context_ms", "model_ms",
                "browser_ms", "actions")
+    record = {k: trial_row[k] for k in allowed}
+    record["usage"] = {k: trial_row["usage"][k] for k in (
+        "calls", "retries", "usage_complete", "inputTokens", "cachedInputTokens",
+        "outputTokens", "totalTokens")}
+    record["expansion"] = bool(trial_row["expansion"])
+    return record
+
+
+def public_export(root, path):
+    """Only bounded counters and a fixed field list go into a shareable score bundle."""
+    summary = assemble(root)
     rows = []
     for case, seed, arms in blocks():
         directory = root / f"{case}-{seed}"
         folder = directory / load(directory / "complete.json")["attempt"]
         for arm in arms:
             trial_row = load(folder / (arm + ".json"))
-            record = {k: trial_row[k] for k in allowed}
-            record["usage"] = {k: trial_row["usage"][k] for k in (
-                "calls", "retries", "usage_complete", "inputTokens", "cachedInputTokens",
-                "outputTokens", "totalTokens")}
-            record["expansion"] = bool(trial_row["expansion"])
-            rows.append(record)
+            rows.append(counters(trial_row))
     learning = [json.loads(line) for line in (root / "learning.jsonl").read_text().splitlines()]
     bundle = dict(run=root.name, trials=rows, learning=learning, summary=summary)
     rescore(bundle)

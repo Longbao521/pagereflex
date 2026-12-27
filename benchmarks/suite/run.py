@@ -15,7 +15,7 @@ import subprocess
 from threading import Event
 from time import monotonic
 
-from benchmarks.score import plan
+from benchmarks.score import plan, SEEDS
 from .codex import Codex, MODEL
 from .measure import LIMITS, digest, trial
 
@@ -28,6 +28,16 @@ def blocks():
         yield case, seed, arms
 
 
+def focused_blocks():
+    """Keep the complete R/A and X/B references. Replace the third arm with old C."""
+    for case, seed, arms in blocks():
+        if case[0] in "RX":
+            other = "B" if case[0] == "R" else "A"
+            yield case, seed, ["prior" if a == other else a for a in arms if a != "full"]
+        elif case[0] in "DN" and seed == SEEDS[0]:
+            yield case, seed, ["prior", "C"] if int(case[-1]) % 2 else ["C", "prior"]
+
+
 def write_once(path, obj):
     payload = json.dumps(obj, ensure_ascii=False, allow_nan=False) + "\n"
     tmp = path.with_suffix(".part")
@@ -38,7 +48,7 @@ def write_once(path, obj):
     tmp.replace(path)
 
 
-def fingerprint():
+def fingerprint(*, focus=False):
     from importlib.metadata import version
     paths = [*Path("benchmarks/suite").glob("*.py"), *Path("pagereflex").glob("*.py"),
              *map(Path, ["benchmarks/cases.json", "benchmarks/score.py", "benchmarks/learning.py"])]
@@ -46,7 +56,7 @@ def fingerprint():
                 model=MODEL, reasoning="low", limits=LIMITS, driver="playwright",
                 python=platform.python_version(), playwright=version("playwright"),
                 codex=subprocess.check_output(["codex", "--version"], text=True).strip(),
-                sequence=list(range(6101, 6111)), schedule=list(blocks()))
+                sequence=list(range(6101, 6111)), schedule=list(focused_blocks() if focus else blocks()))
 
 
 def load(path):
@@ -92,7 +102,12 @@ class Recorder:
             warm = self.take("warm", case, seed, "C", {}, warm=True)
             memory = warm["memory"]
         for arm in arms:
-            self.take(arm, case, seed, arm, memory)
+            row = self.take(arm, case, seed, arm, memory)
+            if arm == "C":
+                updated = row["memory"]
+        if "prior" in arms and case.startswith("D"):
+            # A fresh post-change instance checks whether recovery survives another visit.
+            self.take("recheck", case, SEEDS[1], "C", updated)
 
     def curve(self):
         memory = {}
@@ -158,6 +173,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--workers", type=int, choices=range(1, 9), default=1)
+    parser.add_argument("--focus", action="store_true",
+                        help="matched previous-policy control on R/X, plus drift and negative probes")
     args = parser.parse_args()
     root = args.out
     root.mkdir(parents=True, exist_ok=True)
@@ -166,14 +183,14 @@ def main():
     if (root / "SAFETY_STOP").exists():
         parser.error("safety event recorded, investigate before starting a new batch")
     path = root / "manifest.json"
-    spec = json.loads(json.dumps(dict(fingerprint(), workers=args.workers)))
+    spec = json.loads(json.dumps(dict(fingerprint(focus=args.focus), workers=args.workers)))
     if not path.exists():
         if any(root.glob("*/attempt-*")):
             parser.error("missing manifest")
         write_once(path, spec)
     if load(path) != spec:
         parser.error("version or configuration changed, start a separate run")
-    tasks = [(f"{case}-{seed}", (case, seed, arms)) for case, seed, arms in blocks()]
+    tasks = [(f"{case}-{seed}", (case, seed, arms)) for case, seed, arms in spec["schedule"]]
     tasks.insert(0, ("learning", ()))
     start = monotonic()
     collect(root, tasks, args.workers)

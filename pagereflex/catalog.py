@@ -38,7 +38,27 @@ class Catalog:
             words = re.findall(r"[\u4e00-\u9fff]{2,}|[A-Za-z0-9]+", menu["operations"][op])
             terms = {w[i:i+2] for w in words for i in range(len(w)-1)}
             return sum(term in menu["task"] for term in terms)
-        self.rank = sorted(self.by_action, key=lambda op: -score(op))
+        self._scores = {op: score(op) for op in self.operations} if self.cards else {}
+        self.rank = sorted(self.by_action, key=lambda op: -self._scores[op])
+
+    def delta(self) -> tuple[dict, list[str]]:
+        """Offer scoped site bindings only when the public task distinguishes one operation.
+
+        Score the whole menu, including unexplored operations. An unrelated learned
+        alternative must not win by default. Keep every verified participant in
+        the chosen operation: different sources may cover different requirements.
+        This projection never changes the menu used by validate().
+        """
+        if len(self.sites) < 2 or not self._scores:
+            return {}, []
+        best = max(self._scores.values())
+        winners = [op for op, score in self._scores.items() if score == best]
+        if not best or len(winners) != 1 or winners[0] not in self.by_action:
+            return {}, []
+        operation = winners[0]
+        handles = self.by_action[operation].copy()
+        bindings = [f"{self.cards[h].site}#{h}" for h in handles]
+        return {"候选操作与站点编号": {operation: bindings}}, handles
 
     def expand(self, handle):
         if not isinstance(handle, str) or handle not in self.cards:

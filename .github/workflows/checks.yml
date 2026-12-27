@@ -31,7 +31,7 @@ jobs:
       - name: Verify the controlled task adapters in Chromium without an agent account
         run: |
           export PAGEREFLEX_CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; print(sync_playwright().start().chromium.executable_path)')"
-          python -m unittest -v tests.test_suite_repeat tests.test_suite_compose tests.test_suite_guarded
+          python -m unittest -v tests.test_suite_repeat tests.test_suite_compose tests.test_suite_guarded tests.test_dispatch tests.test_focus
       - name: Exercise both stores and recheck learned repairs
         run: python -m benchmarks.shops demo
       - name: Run the five-seed paired experiment
