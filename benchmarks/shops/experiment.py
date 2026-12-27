@@ -182,7 +182,7 @@ def disclosure_report(rows):
             else:
                 reason = row["verdict"]["reason"]
                 rejected = (
-                    (selection == "查看配送" and clicks == ["查看配送"] and reason == "missing control")
+                    (selection == "查看配送" and clicks == [] and reason == "inconsistent disclosure")
                     or (selection == "搜索" and clicks == [] and reason == "choice outside read-only policy")
                     or (selection is None and clicks == [] and reason in (
                         "incomplete model choice", "expected one unique visible label from the model"))

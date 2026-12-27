@@ -55,6 +55,7 @@ class Scenario:
     delay_ms: int
     delivery_first: bool | None = None  # None hides the shipping disclosure.
     dream_stage: str | None = None
+    page_size: int | None = None  # Shop A search results only.
 
     def manifest(self) -> dict:
         """Return a detached JSON-ready snapshot, including private evaluation data."""
@@ -79,6 +80,8 @@ class Scenario:
         }
         if self.dream_stage is not None:
             result["dream_stage"] = self.dream_stage
+        if self.page_size is not None:
+            result["page_size"] = self.page_size
         return result
 
 
@@ -138,6 +141,11 @@ def build(case: str, seed: int = 101, variant: str = "base", phase: str = "measu
     delay = 800 if seed == 101 else 500 + int(_key(seed, "timing/first"), 16) % 501
     return Scenario(case, seed, variant, phase, model, spec, catalog, control,
                     delay if "M07" in changes else 0)
+
+
+def paged_fixture(seed: int = 101, phase: str = "measure") -> Scenario:
+    """Keep the original R01 order, including all earlier models before the target."""
+    return replace(build("R01", seed, phase=phase), page_size=1)
 
 
 def dream_fixture(seed: int, stage: str) -> Scenario:

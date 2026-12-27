@@ -120,7 +120,15 @@ class _Handler(BaseHTTPRequestHandler):
         query = params.get("q", [""])[0][:80]
         if path == "/":
             products = _search(items, query, site == "a")
-            return self._reply(pages.index(site, scenario, query, products), "text/html")
+            page = 1
+            if site == "a" and query and scenario.page_size and "page" in params:
+                raw = params["page"][0]
+                if not raw.isascii() or not raw.isdecimal() or len(raw) > len(str(len(products))):
+                    return self.send_error(400)
+                page = int(raw)
+                if page < 1 or (page - 1) * scenario.page_size >= len(products):
+                    return self.send_error(400)
+            return self._reply(pages.index(site, scenario, query, products, page), "text/html")
         if site == "b" and path == "/api/search":
             results = _search(items, query, False)
             return self._json([dict(id=p.id, model=p.model) for p in results])

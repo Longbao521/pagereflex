@@ -23,17 +23,28 @@ class Memory:
     Only verified, writable jobs can schedule a scope. No browser or model is
     passed to the offline process.
     """
-    def __init__(self, binary: Path, path: Path, policy: str = "exact"):
+    def __init__(self, binary: Path, path: Path, policy: str = "exact", *, query=None, on_context=None):
         self.binary, self.path, self.policy = binary, path, policy
         self.route = "none"
+        self.query = {} if query is None else query
+        self.index = None
+        self.on_context = on_context
         self._pending = {}
         self.offline = []
 
     def __enter__(self):
         return self
 
+    def receive(self, index):
+        self.index = index
+        if self.on_context is not None:
+            self.on_context(index)
+
+    def resolve(self, scope, pointer):
+        return manage(self.binary, self.path, "resolve", {"scope": scope, "pointer": pointer})
+
     def verified(self, scope):
-        if self.policy in ("exact", "dream"):
+        if self.policy in ("exact", "dream", "wiki"):
             self._pending[tuple(sorted(scope.items()))] = dict(scope)
 
     def __exit__(self, exc_type, exc, tb):

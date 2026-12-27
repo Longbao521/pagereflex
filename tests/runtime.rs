@@ -45,6 +45,16 @@ impl Shop {
 }
 
 impl Host for Shop {
+    fn context(&mut self, index: &Value) -> Result<()> {
+        assert!(self.actions.is_empty());
+        self.detail["received"] = index.clone();
+        if self.detail["reject"] == true {
+            Err("private error")
+        } else {
+            Ok(())
+        }
+    }
+
     fn controls(&mut self) -> Result<Vec<Control>> {
         let model = self.job["model"].as_str().unwrap();
         let (role, name) = match self.actions.len() {
@@ -100,7 +110,7 @@ impl Host for Shop {
             view["options"] = Value::Null;
         }
         if self.actions.last() != Some(&Step::SelectSpec) {
-            view["quote"] = Value::Null;
+            view["quote"] = self.detail["previous"].clone();
         }
         Ok(serde_json::from_value(view).unwrap())
     }
@@ -542,5 +552,245 @@ mod persistent {
         ambiguous.detail["expanders"] = json!(["配送规格", "更换规格"]);
         assert_eq!(db.visit(&mut ambiguous, Policy::Dream, true), Ok("model"));
         assert_eq!(db.manage("dream", &ambiguous)["status"], "quarantined");
+    }
+
+    #[test]
+    fn from_context_to_page_to_verified_note_to_redacted_evidence() {
+        use pagereflex::memory::Query;
+        let db = Db::new();
+        train(&db);
+        let mut s = shop("private-model", "选择规格", true);
+        let scope: Scope = serde_json::from_value(s.job["scope"].clone()).unwrap();
+        s.job["inject"] = json!({"tag":"price","limit":1,"budget_bytes":200});
+        let query: Query = serde_json::from_value(s.job["inject"].clone()).unwrap();
+        let store = db.open();
+        assert_eq!(store.inject(&scope, &query).unwrap(), json!({"groups":[]}));
+        db.manage("dream", &s);
+        let index = store.inject(&scope, &query).unwrap();
+        assert_eq!(index["groups"].as_array().unwrap().len(), 1);
+        assert!(index.to_string().len() <= 200);
+        let pointer = index["groups"][0]["pointer"].as_str().unwrap();
+        let card = store.resolve(&scope, pointer).unwrap();
+        assert_eq!(card["role"], "quote");
+        assert_eq!(card["sources"], json!([1, 2, 3]));
+        assert_eq!(db.manage("dream", &s)["changed"], false);
+        assert_eq!(store.inject(&scope, &query).unwrap(), index);
+        for field in ["workspace", "identity", "origin"] {
+            let mut foreign = s.job["scope"].clone();
+            foreign[field] = json!(if field == "origin" {
+                "https://other.test"
+            } else {
+                "other"
+            });
+            assert!(store
+                .resolve(&serde_json::from_value(foreign).unwrap(), pointer)
+                .is_err());
+        }
+        let mut small = Query {
+            budget_bytes: 16,
+            ..Query::default()
+        };
+        assert_eq!(store.inject(&scope, &small).unwrap(), json!({"groups":[]}));
+        small.limit = 0;
+        assert!(store.inject(&scope, &small).is_err());
+        let missing = Query {
+            tag: Some("next_page".into()),
+            ..Query::default()
+        };
+        assert_eq!(
+            store.inject(&scope, &missing).unwrap(),
+            json!({"groups":[]})
+        );
+        assert_eq!(db.visit(&mut s, Policy::Exact, true), Ok("exact"));
+        assert_eq!(s.detail["received"], index);
+        let receipt = db.manage("injections", &s);
+        assert_eq!(
+            receipt,
+            json!([{"index":index,"run":4,"acknowledged":true}])
+        );
+        let note = &db.manage("notes", &s)[3];
+        let raw = store.evidence(&scope, 4).unwrap();
+        assert_eq!(note["steps"], raw["evidence"]["steps"]);
+        assert_eq!(note["version"], raw["version"]);
+        let events = raw["evidence"]["events"].as_array().unwrap();
+        assert_eq!(events.first().unwrap()["kind"], "context");
+        assert_eq!(events.last().unwrap()["verification"], "accepted");
+        for forbidden in [
+            "private-model",
+            "ax-",
+            "256 GB",
+            "2999",
+            "fresh",
+            "/product/",
+            "选择规格",
+            "guest",
+        ] {
+            assert!(!raw.to_string().contains(forbidden));
+        }
+        db.manage("dream", &s);
+        assert!(store.resolve(&scope, pointer).is_err());
+        for action in ["disable", "forget"] {
+            let current = store.inject(&scope, &query).unwrap();
+            let old = current["groups"][0]["pointer"].as_str().unwrap();
+            db.manage(action, &s);
+            assert!(store.resolve(&scope, old).is_err());
+            assert!(store.evidence(&scope, 4).is_err());
+            if action == "forget" {
+                train(&db);
+            } else {
+                db.manage("enable", &s);
+            }
+            db.manage("dream", &s);
+            assert!(store.resolve(&scope, old).is_err());
+        }
+    }
+
+    #[test]
+    fn context_refusal_and_verifier_interrupt_survive_without_promotion() {
+        let db = Db::new();
+        let mut s = shop("sample", "选择规格", false);
+        let scope = serde_json::from_value(s.job["scope"].clone()).unwrap();
+        s.job["inject"] = json!({});
+        s.detail["reject"] = json!(true);
+        assert!(db.visit(&mut s, Policy::Exact, true).is_err());
+        assert!(s.actions.is_empty());
+        let receipt = db.manage("injections", &s);
+        assert_eq!(receipt[0]["acknowledged"], false);
+        let e = db.open().evidence(&scope, 1).unwrap();
+        assert_eq!(e["evidence"]["events"][0]["acknowledged"], false);
+        assert!(!e.to_string().contains("private error"));
+        s.detail["reject"] = json!(false);
+        let job = serde_json::from_value(s.job.clone()).unwrap();
+        assert!(db
+            .open()
+            .run(job, &mut s, Policy::Exact, |_| Err("private error"))
+            .is_err());
+        let e = db.open().evidence(&scope, 2).unwrap();
+        assert_eq!(
+            e["evidence"]["events"].as_array().unwrap().last().unwrap()["verification"],
+            "interrupted"
+        );
+        assert_eq!(db.manage("inspect", &s)["traces"], 0);
+        db.manage("dream", &s);
+        assert_eq!(db.manage("wiki", &s)["pages"], json!([]));
+    }
+
+    fn linked(model: &str) -> Shop {
+        let mut s = shop(model, "选择规格", true);
+        s.detail["targets"] =
+            json!([{"name":"查看配送","effect":"unknown"},{"name":"选择规格","effect":"options"}]);
+        s.detail["previous"] =
+            json!({"price":1999,"spec":"128 GB","sku":"old","version":"previous"});
+        s
+    }
+
+    #[test]
+    fn a_contradicted_wiki_hit_cannot_return_via_exact() {
+        let db = Db::new();
+        for id in ["R1", "R1", "R2"] {
+            db.visit(&mut linked(id), Policy::Exact, true).unwrap();
+        }
+        let mut s = linked("R4");
+        db.manage("dream", &s);
+        assert_eq!(db.manage("wiki", &s)["effect_ready"], false);
+        db.visit(&mut linked("R3"), Policy::Exact, true).unwrap();
+        db.manage("dream", &s);
+        assert_eq!(db.manage("wiki", &s)["effect_ready"], true);
+        assert_eq!(
+            db.visit(&mut s, Policy::Wiki, false),
+            Err("host rejected evidence")
+        );
+        assert_eq!(s.calls, 0);
+        db.manage("dream", &s);
+        assert_eq!(db.manage("wiki", &s)["pages"], json!([]));
+        assert_eq!(
+            db.manage("inspect", &s)["versions"][0]["status"],
+            "quarantined"
+        );
+        assert_eq!(
+            db.visit(&mut linked("R5"), Policy::Exact, true),
+            Ok("model")
+        );
+    }
+
+    #[test]
+    fn unknown_target_cannot_override_a_unique_positive_binding() {
+        let db = Db::new();
+        let mut s = linked("R1");
+        s.choice = 1;
+        assert_eq!(
+            db.visit(&mut s, Policy::Exact, true),
+            Err("inconsistent disclosure")
+        );
+        assert_eq!(s.actions.last(), Some(&Step::OpenModel));
+        let mut two = linked("R2");
+        two.extra = true;
+        two.detail["targets"][1]["effect"] = json!("unknown");
+        db.visit(&mut two, Policy::Exact, true).unwrap();
+        assert!(two.actions.contains(&Step::ChooseCapacity));
+    }
+
+    #[test]
+    fn expired_support_withdraws_paths_even_when_all_new_visits_fail() {
+        let db = Db::new();
+        let mut s = shop("R1", "选择规格", false);
+        db.visit(&mut s, Policy::Exact, true).unwrap();
+        db.manage("dream", &s);
+        for _ in 0..64 {
+            let mut failed = shop("R2", "选择规格", false);
+            failed.duplicate = true;
+            assert!(db.visit(&mut failed, Policy::Exact, true).is_err());
+        }
+        let notes = db.manage("notes", &s);
+        assert_eq!(notes.as_array().unwrap().len(), 64);
+        assert_eq!(notes[0]["run"], 2);
+        assert_eq!(db.manage("inspect", &s)["traces"], 0);
+        assert_eq!(db.manage("wiki", &s)["pages"], json!([]));
+        assert_eq!(
+            db.visit(&mut shop("R3", "选择规格", true), Policy::Exact, true),
+            Ok("model")
+        );
+    }
+}
+
+#[test]
+fn pagination_stops_on_repeated_results_or_budget() {
+    struct Listing {
+        repeat: bool,
+        next: usize,
+    }
+    impl Host for Listing {
+        fn controls(&mut self) -> Result<Vec<Control>> {
+            let other = if self.repeat { 0 } else { self.next };
+            Ok(serde_json::from_value(json!([
+               {"ref":"fill","role":"searchbox","name":"搜索商品"},
+               {"ref":"search","role":"button","name":"搜索"},
+               {"ref":"different","role":"link","name":format!("decoy-{other}")},
+               {"ref":"more","role":"button","name":"下一页"}
+            ]))
+            .unwrap())
+        }
+        fn act(&mut self, id: &str, step: Step, _: Option<&str>) -> Result<()> {
+            if step == Step::NextPage {
+                assert_eq!(id, "more");
+                self.next += 1;
+            }
+            Ok(())
+        }
+        fn view(&mut self) -> Result<View> {
+            panic!("target never appeared")
+        }
+        fn choose(&mut self, _: &str, _: &[&str]) -> Result<usize> {
+            panic!("unexpected model call")
+        }
+    }
+    for (repeat, steps, reason) in [
+        (true, 1, "repeated results"),
+        (false, 5, "pagination budget exhausted"),
+    ] {
+        let mut listing = Listing { repeat, next: 0 };
+        let job = serde_json::from_value(Shop::new("target", Value::Null).job).unwrap();
+        assert_eq!(lookup(job, &mut listing).unwrap_err(), reason);
+        assert_eq!(listing.next, steps);
     }
 }

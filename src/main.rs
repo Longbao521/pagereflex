@@ -1,7 +1,18 @@
 //! One JSON-lines session per invocation. The host controls the page, not the model.
-use pagereflex::memory::{Policy, Store};
+use pagereflex::memory::{Policy, Query, Store};
 use pagereflex::{lookup, Control, Host, Result, Step, View};
 use serde::de::DeserializeOwned;
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Request {
+    scope: pagereflex::Scope,
+    #[serde(default)]
+    query: Query,
+    pointer: Option<String>,
+    run: Option<u64>,
+}
 use serde_json::{json, Value};
 use std::io::{self, BufRead, Write};
 
@@ -23,6 +34,14 @@ fn send(message: Value) -> Result<()> {
 
 struct Channel;
 impl Host for Channel {
+    fn context(&mut self, index: &Value) -> Result<()> {
+        send(json!({"op":"context","index":index}))?;
+        if read::<bool>()? {
+            Ok(())
+        } else {
+            Err("context refused")
+        }
+    }
     fn controls(&mut self) -> Result<Vec<Control>> {
         send(json!({"op": "controls"}))?;
         read()
@@ -56,15 +75,27 @@ fn run(route: &mut &'static str) -> Result<Value> {
     }
     if let [mode, command, path] = args.as_slice() {
         if mode == "memory" {
-            return Store::open(path)?.manage(command, &read()?);
+            let store = Store::open(path)?;
+            if matches!(command.as_str(), "inject" | "resolve" | "evidence") {
+                let req: Request = read()?;
+                return match command.as_str() {
+                    "inject" => store.inject(&req.scope, &req.query),
+                    "resolve" => store.resolve(&req.scope, &req.pointer.ok_or("missing pointer")?),
+                    _ => store.evidence(&req.scope, req.run.ok_or("missing run")?),
+                };
+            }
+            return store.manage(command, &read()?);
         }
     }
-    let usage = "usage: pagereflex [--db PATH [exact|dream|lexical|off] | memory COMMAND PATH]";
+    let usage =
+        "usage: pagereflex [--db PATH [exact|dream|lexical|wiki|effect|off] | memory COMMAND PATH]";
     if !matches!(args.len(), 2 | 3) || args[0] != "--db" {
         return Err(usage);
     }
     let policy = match args.get(2).map(String::as_str).unwrap_or("exact") {
         "exact" => Policy::Exact,
+        "wiki" => Policy::Wiki,
+        "effect" => Policy::Effect,
         "dream" => Policy::Dream,
         "lexical" => Policy::Lexical,
         "off" => Policy::Off,

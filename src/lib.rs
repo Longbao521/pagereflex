@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 mod dream;
+mod evidence;
 pub mod memory;
 
 pub type Result<T> = std::result::Result<T, &'static str>;
@@ -23,6 +24,7 @@ pub struct Scope {
 pub enum Step {
     FillModel,
     Search,
+    NextPage,
     OpenModel,
     OpenOptions,
     ChooseCapacity,
@@ -59,6 +61,8 @@ pub struct Job {
     disable_reuse: bool,
     #[serde(default)]
     selection: Selection,
+    #[serde(default)]
+    inject: Option<memory::Query>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -77,15 +81,50 @@ pub struct Quote {
     spec: String,
 }
 
+/// Observed relationship between a disclosure control and its target region.
+/// Text on the page is not an authorization decision.
+#[derive(Debug, Deserialize)]
+pub struct Target {
+    pub name: String,
+    pub effect: String,
+}
+
 /// Only visible information about the current detail view.
 #[derive(Debug, Deserialize)]
 pub struct View {
     pub url: String,
     pub model: String,
     pub expanders: Vec<String>,
+    #[serde(default)]
+    pub targets: Vec<Target>,
     pub options: Option<Vec<String>>,
     pub selected: Vec<String>,
     pub quote: Option<Quote>,
+}
+
+impl View {
+    pub(crate) fn linked_picker(&self) -> Option<&str> {
+        let mut matches = self.targets.iter().filter(|t| t.effect == "options");
+        let first = matches.next()?;
+        (matches.next().is_none()
+            && self.consistent(&first.name)
+            && permitted_label(&first.name, &self.expanders))
+        .then_some(first.name.as_str())
+    }
+
+    fn consistent(&self, name: &str) -> bool {
+        if self.targets.is_empty() {
+            return true;
+        }
+        let mut matching = self.targets.iter().filter(|t| t.name == name);
+        let Some(item) = matching.next() else {
+            return false;
+        };
+        matching.next().is_none()
+            && (item.effect == "options"
+                || (item.effect == "unknown"
+                    && !self.targets.iter().any(|t| t.effect == "options")))
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -101,6 +140,10 @@ pub struct Outcome {
 }
 
 pub trait Host {
+    /// Explicitly requested by a trusted harness. This compact index confers no authority.
+    fn context(&mut self, _index: &serde_json::Value) -> Result<()> {
+        Ok(())
+    }
     fn controls(&mut self) -> Result<Vec<Control>>;
     fn act(&mut self, id: &str, step: Step, text: Option<&str>) -> Result<()>;
     fn view(&mut self) -> Result<View>;
@@ -113,6 +156,7 @@ impl Step {
         match self {
             FillModel => ("searchbox", "搜索商品"),
             Search => ("button", "搜索"),
+            NextPage => ("button", "下一页"),
             OpenModel => ("link", &job.model),
             OpenOptions => ("button", picker),
             ChooseCapacity => ("button", "选择容量"),
@@ -170,12 +214,50 @@ struct Walk<'a> {
 
 impl Walk<'_> {
     /// Match the current object's controls anew. Never retry a dispatched action.
-    fn perform(&mut self, host: &mut impl Host, step: Step, expanders: &[String]) -> Result<()> {
+    fn perform(&mut self, host: &mut impl Host, step: Step, detail: Option<&View>) -> Result<()> {
         let nodes = host.controls()?;
+        self.dispatch(host, step, detail, &nodes)
+    }
+
+    fn open_result(&mut self, host: &mut impl Host) -> Result<()> {
+        let mut visited = std::collections::BTreeSet::new();
+        // The count is always derived from this live result set. Never replay a page number.
+        for page in 0..=5 {
+            let nodes = host.controls()?;
+            if nodes
+                .iter()
+                .any(|n| n.role == "link" && n.name == self.job.model)
+            {
+                return self.dispatch(host, Step::OpenModel, None, &nodes);
+            }
+            let names: Vec<_> = nodes
+                .iter()
+                .filter(|n| n.role == "link")
+                .map(|n| n.name.clone())
+                .collect();
+            if !visited.insert(names) {
+                return Err("repeated results");
+            }
+            if page == 5 {
+                return Err("pagination budget exhausted");
+            }
+            self.dispatch(host, Step::NextPage, None, &nodes)?;
+        }
+        Err("missing control")
+    }
+
+    fn dispatch(
+        &mut self,
+        host: &mut impl Host,
+        step: Step,
+        detail: Option<&View>,
+        nodes: &[Control],
+    ) -> Result<()> {
+        let expanders = detail.map(|d| d.expanders.as_slice()).unwrap_or_default();
         let cache_hit = self.prior.is_some_and(|p| {
             p.steps.get(self.steps.len()) == Some(&step)
                 && (step != Step::OpenOptions || permitted_label(&p.picker, expanders))
-                && unique(&nodes, step.locator(self.job, &p.picker)).is_ok()
+                && unique(nodes, step.locator(self.job, &p.picker)).is_ok()
         });
         if cache_hit {
             self.hits += 1;
@@ -190,15 +272,18 @@ impl Walk<'_> {
                     (Selection::Auto | Selection::Structure, [one]) => one,
                     (Selection::Structure, _) => return Err("no unique disclosure button"),
                     (_, []) => return Err("no permitted disclosure button"),
-                    _ => picker(host, &nodes)?,
+                    _ => picker(host, nodes)?,
                 },
             };
             if !permitted_label(label, expanders) {
                 return Err("choice outside read-only policy");
             }
+            if !detail.is_some_and(|d| d.consistent(label)) {
+                return Err("inconsistent disclosure");
+            }
             self.picker = label.to_owned();
         }
-        let id = unique(&nodes, step.locator(self.job, &self.picker))?;
+        let id = unique(nodes, step.locator(self.job, &self.picker))?;
         let text = (step == Step::FillModel).then_some(self.job.model.as_str());
         host.act(id, step, text)?;
         self.steps.push(step);
@@ -251,22 +336,28 @@ fn lookup_inner(
         hits: 0,
         drift: None,
     };
-    for step in [FillModel, Search, OpenModel] {
-        walk.perform(host, step, &[])?;
+    for step in [FillModel, Search] {
+        walk.perform(host, step, None)?;
     }
+    walk.open_result(host)?;
     let detail = host.view()?;
     job.check(&detail, None)?;
-    let url = detail.url;
+    let url = detail.url.clone();
     // Resolve persisted paths only after checking the current product and origin.
     let mut session = session;
-    let recalled = session
-        .as_deref_mut()
-        .and_then(|s| s.resolve(&detail.expanders));
-    if let Some(path) = recalled.as_ref() {
+    let recalled = session.as_deref_mut().and_then(|s| s.resolve(&detail));
+    let mut recalled = recalled;
+    if let Some(path) = recalled.as_mut() {
+        path.steps.retain(|s| *s != Step::NextPage);
+        path.steps.splice(
+            2..2,
+            walk.steps.iter().filter(|s| **s == Step::NextPage).copied(),
+        );
         walk.prior = Some(path);
     }
-    let opening = walk.perform(host, OpenOptions, &detail.expanders);
-    if walk.drift == Some(3) {
+    let at = walk.steps.len();
+    let opening = walk.perform(host, OpenOptions, Some(&detail));
+    if walk.drift == Some(at) {
         if let Some(s) = session {
             s.missed();
         }
@@ -275,7 +366,7 @@ fn lookup_inner(
     let mut view = host.view()?;
     job.check(&view, Some(&url))?;
     if view.options.is_none() {
-        walk.perform(host, ChooseCapacity, &[])?;
+        walk.perform(host, ChooseCapacity, None)?;
         view = host.view()?;
         job.check(&view, Some(&url))?;
     }
@@ -289,7 +380,7 @@ fn lookup_inner(
         return Err("missing or ambiguous options");
     }
     let offer = if options.contains(&job.spec) {
-        walk.perform(host, SelectSpec, &[])?;
+        walk.perform(host, SelectSpec, None)?;
         let final_view = host.view()?;
         job.check(&final_view, Some(&url))?;
         let q = final_view.quote.ok_or("quote not ready")?;

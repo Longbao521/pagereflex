@@ -54,9 +54,11 @@ def _panel(scenario: Scenario, product: Product | None = None) -> str:
         button, shipping = DREAM_LABELS[scenario.dream_stage]
     delivery = ('<button class="delivery" aria-expanded="false" aria-controls="shipping">'
                 f'{shipping}</button>'
-                '<p id="shipping" hidden>现货商品预计两日内发货。</p>') if product and shipping else ""
-    step = '<button class="capacity" hidden>选择容量</button>' if (
+                '<p id="shipping" role="region" aria-label="配送信息" hidden>现货商品预计两日内发货。</p>'
+                ) if product and shipping else ""
+    step = '<button class="capacity" id="capacity" aria-controls="options" hidden>选择容量</button>' if (
         not product and "M06" in scenario.variant) else ""
+    controls = "capacity" if step else "options"
     options = "".join(
         f'<button aria-pressed="{str(item == current).lower()}">{escape(item.spec)}</button>'
         for item in product.offers
@@ -69,14 +71,15 @@ def _panel(scenario: Scenario, product: Product | None = None) -> str:
       · 版本 <span class="version">{escape(current.version) if current else ""}</span></span>
     </output>
     {delivery if scenario.delivery_first is True else ""}
-    <button class="choose" aria-expanded="false">{button}</button>
+    <button class="choose" aria-expanded="false" aria-controls="{controls}">{button}</button>
     {delivery if scenario.delivery_first is False else ""}
     {step}
-    <div role="group" aria-label="在售规格" hidden>{options}</div>
+    <div id="options" role="group" aria-label="在售规格" hidden>{options}</div>
     <p class="notice" role="alert"></p>"""
 
 
-def index(site: str, scenario: Scenario, query: str, products: tuple[Product, ...]) -> str:
+def index(site: str, scenario: Scenario, query: str, products: tuple[Product, ...],
+          page: int = 1) -> str:
     if site == "b":
         return _shell(site, scenario, query, "现货速查", f"""
   <h1>现货速查</h1>
@@ -90,6 +93,18 @@ def index(site: str, scenario: Scenario, query: str, products: tuple[Product, ..
     <section class="panel">{_panel(scenario)}</section>
   </dialog>""")
 
+    total = len(products)
+    navigation = ""
+    if query and scenario.page_size:
+        end = page * scenario.page_size
+        products = products[end - scenario.page_size:end]
+        if end < total:
+            navigation = f"""
+    <form action="/" method="get" aria-label="搜索结果分页">
+      <input type="hidden" name="q" value="{escape(query)}">
+      <input type="hidden" name="page" value="{page + 1}">
+      <button type="submit">下一页</button>
+    </form>"""
     cards = "".join(f"""
     <a href="/product/{quote(item.id, safe='')}" aria-label="{escape(item.model)}">
       <div class="art {_finish(item.model)}" aria-hidden="true"></div>
@@ -101,8 +116,8 @@ def index(site: str, scenario: Scenario, query: str, products: tuple[Product, ..
     title = f"“{query}”的搜索结果" if query else "全部手机"
     return _shell(site, scenario, query, title, f"""
     <h1>{escape(title)}</h1>
-    <p class="hint">共 {len(products)} 款商品</p>
-    <section class="shelf" aria-label="商品列表">{cards}</section>""")
+    <p class="hint">共 {total} 款商品</p>
+    <section class="shelf" aria-label="商品列表">{cards}</section>{navigation}""")
 
 
 def detail(scenario: Scenario, product: Product) -> str:

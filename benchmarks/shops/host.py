@@ -17,26 +17,56 @@ from .observe import instrument
 
 # The domain adapter exposes in-stock options only once the group is expanded.
 # No script is read from the model, a saved recipe or CLI arguments.
-DETAIL = """(() => {
+DETAIL = r"""(() => {
     const visible = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
     const panel = document.querySelector('.panel');
     const heading = document.querySelector('article h1,dialog[open] h2');
     if (!visible(panel) || !visible(heading)) return null;
-    const group = panel.querySelector('[role=group]');
-    const enabled = [...group.querySelectorAll('button:enabled')].filter(visible);
+    const groups = panel.querySelectorAll('[role="group"][aria-label="在售规格"]');
+    const group = groups.length === 1 ? groups[0] : null;
+    const enabled = visible(group) ? [...group.querySelectorAll('button:enabled')].filter(visible) : [];
+    const effect = button => {
+        const id = button.getAttribute('aria-controls')?.trim();
+        if (!id || /\s/.test(id)) return 'unknown';
+        const matches = [...document.querySelectorAll('[id]')].filter(el => el.id === id);
+        if (matches.length !== 1 || !panel.contains(matches[0])) return 'unknown';
+        if (matches[0] === group) return 'options';
+        if (matches[0].matches('[role="region"][aria-label="配送信息"]')) return 'other';
+        return 'unknown';
+    };
+    const targets = [...panel.querySelectorAll('button[aria-expanded=false]:enabled')]
+        .filter(visible).map(b => ({name:b.innerText.trim(), effect:effect(b)}));
     const out = panel.querySelector('output');
     const read = cls => out.querySelector(cls).innerText.trim();
     const ready = visible(out) && out.getAttribute('aria-busy') === 'false';
     return {
         model:heading.innerText.trim(), url:location.href,
-        expanders:[...panel.querySelectorAll('button[aria-expanded=false]:enabled')]
-            .filter(visible).map(b => b.innerText.trim()),
+        expanders:targets.map(t => t.name), targets,
         options:visible(group) ? enabled.map(b => b.innerText.trim()) : null,
         selected:enabled.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.innerText.trim()),
         quote:ready ? {price:Number(read('.amount')), spec:read('.spec'),
                        sku:read('.sku'),version:read('.version')} : null
     };
 })()"""
+
+
+class _Session:
+    """Allow AXPage.wait_for to retry a context swap during a navigation read."""
+
+    def __init__(self, session):
+        self.session = session
+
+    def send(self, method, params):
+        from playwright.sync_api import Error
+
+        try:
+            return self.session.send(method, params)
+        except Error as exc:
+            if method == "Runtime.evaluate":
+                for reason in ("Execution context was destroyed", "Cannot find context with specified id"):
+                    if reason in str(exc):
+                        raise BrowserError(reason) from exc
+            raise
 
 
 def _debug_port(profile):
@@ -79,17 +109,22 @@ def browser(pw, origin, backend):
             with driver_context as driver:
                 if driver:
                     driver.open(origin + "/")
-                page = AXPage(session, origin, navigate=driver is None)
+                page = AXPage(_Session(session), origin, navigate=driver is None)
                 yield page, driver
         finally:
             context.close()
 
 
-def _wait(page, step, model):
-    if step == "search":
-        name = json.dumps(model)
-        page.wait_for(f"""new URLSearchParams(location.search).get('q') === {name}
-            && Array.from(document.links).some(a => a.getAttribute('aria-label') === {name})""")
+def _wait(page, step, model, previous_page=1):
+    if step in ("search", "next_page"):
+        expected = previous_page + 1 if step == "next_page" else 1
+        page.wait_for(f"""(() => {{
+            const params = new URLSearchParams(location.search);
+            return location.pathname === '/' && !location.hash
+                && params.getAll('q').length === 1 && params.get('q') === {json.dumps(model)}
+                && params.getAll('page').length <= 1 && (params.get('page') ?? '1') === '{expected}'
+                && document.querySelector('section[aria-label="商品列表"] a')?.getClientRects().length;
+        }})()""")
     elif step == "open_model":
         page.wait_for("document.querySelector('output')?.getClientRects().length")
     elif step == "select_spec":
@@ -110,15 +145,23 @@ def run(binary, page, driver, model, spec, prior, arm, planner, *, memory=None, 
         argv += ["--db", str(memory.path), memory.policy]
         job.update(selection="auto", disable_reuse=False)
         memory.route = "none"
+        memory.index = None
+        if memory.policy in ("exact", "dream", "wiki"):
+            job["inject"] = memory.query
     child = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              env={}, encoding="utf-8")
     nodes = {}
+    result_page = 1
     reply = job
     try:
-        for _ in range(24):
+        for _ in range(40):
             print(json.dumps(reply, ensure_ascii=False), file=child.stdin, flush=True)
             message = json.loads(child.stdout.readline())
             op = message["op"]
+            if op == "context" and memory is not None:
+                memory.receive(message["index"])
+                reply = True
+                continue
             if op == "verify" and memory is not None:
                 reply = verify(message["result"])
                 if type(reply) is not bool:
@@ -152,7 +195,9 @@ def run(binary, page, driver, model, spec, prior, arm, planner, *, memory=None, 
                 else:
                     page.act(nodes[ref], text)
                 nodes.clear()
-                _wait(page, message["step"], model)
+                _wait(page, message["step"], model, result_page)
+                if message["step"] == "next_page":
+                    result_page += 1
                 reply = True
             elif op == "choose":
                 if planner.calls:
@@ -166,8 +211,12 @@ def run(binary, page, driver, model, spec, prior, arm, planner, *, memory=None, 
                 raise Stop("unknown operation")
         raise Stop("operation budget exhausted")
     finally:
-        if child.poll() is None:
-            child.kill()
-        child.wait()
+        # Closing the input pipe allows a disconnected verifier or planner
+        # to leave an interrupted attempt without promoting a new recipe.
         child.stdin.close()
+        try:
+            child.wait(timeout=7)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait()
         child.stdout.close()

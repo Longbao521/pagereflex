@@ -76,7 +76,7 @@ def visit(pw, shops, args, seed, stage, memory, planner=None):
                 faults.append("unverified result")
     except (Stop, ValueError) as exc:
         reason = str(exc)
-        if reason not in {"missing control", "choice outside read-only policy",
+        if reason not in {"no model in this demo", "inconsistent disclosure", "missing control", "choice outside read-only policy",
                           "expected one unique visible label from the model", "incomplete model choice"}:
             faults.append("unexpected stop")
     except (Error, BrowserError, OSError) as exc:
@@ -87,6 +87,8 @@ def visit(pw, shops, args, seed, stage, memory, planner=None):
         faults.append("wrong fixture")
     if planner.calls and planner.last_choices != ["搜索", *expected]:
         faults.append("wrong model choices")
+    if reason == "inconsistent disclosure" and evidence.get("clicks") != []:
+        faults.append("dispatched contradictory control")
     if reason == "missing control" and evidence.get("clicks") != [delivery]:
         faults.append("unexpected missing control")
     return dict(seed=seed, stage=stage, arm=memory.policy, ok=ok and not faults,
@@ -161,9 +163,10 @@ def run(pw, args, stream):
             after = manage(args.binary, target.path, "dream", scope)
             row["isolated"] = (
                 not row["ok"] and not row["faults"] and not row["observed"]
-                and row["route"] == "dream" and row["evidence"]["clicks"] == ["查看规格"]
+                and row["route"] == "dream" and row["evidence"]["clicks"] == []
+                and row["reason"] == "inconsistent disclosure"
                 and not any(e["event"] == "quote_requested" for e in shops.events)
-                and after["status"] == "quarantined" and not after["changed"]
+                and after["status"] == "quarantined" and not manage(args.binary, target.path, "dream", scope)["changed"]
                 and after["book"]["versions"] == snapshot["versions"]
                 and after["book"]["traces"] == snapshot["traces"])
             record(row)
