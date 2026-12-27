@@ -27,7 +27,7 @@
 
 ## 03　建议交付顺序（待评审）
 
-[本地原型](../benchmarks/shops/) 先覆盖 M0 和部分 M1。在两个模拟商城上用 Playwright 验证 R01、N02 的页面行为与判分，再用 Rust、agent-browser 和本地 Qwen 测量复用效果。[跨站原型](source-discovery.md)在两家模拟商城观察页面角色并比较主 Agent 的选站效果。技术调研、开放式组合和真实身份权限管理仍未覆盖。原型通过不能证明 MVP 达到量化门槛。
+[本地原型](../benchmarks/shops/) 先覆盖 M0 和部分 M1。在两个模拟商城上用 Playwright 验证 R01、N02 的页面行为与判分，再用 Rust、agent-browser 和本地 Qwen 测量复用效果。[跨站原型](source-discovery.md)在两家模拟商城观察页面角色并比较主 Agent 的选站效果。[覆盖实验](coverage.md)进一步区分模型理解需求、按字段选择最少站点和实时核验三步。技术调研、开放式组合和真实身份权限管理仍未覆盖。原型通过不能证明 MVP 达到量化门槛。
 
 | 里程碑 | 最小可展示结果 | 先后原因 |
 |---|---|---|

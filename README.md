@@ -6,6 +6,10 @@
 
 > **Working prototype · 可运行原型**　两个本地模拟商城已经支持从一次查询中自动保留 AX 操作路径、换商品复用、控件更名后重新定位，以及规格不一致时停止比价。Rust 运行时通过参考宿主接入 agent-browser 和本地 Qwen，能将已核验的方法写入 SQLite、跨进程复用，并在一批访问结束后自动提炼候选规则与带来源的 Wiki 卡片。新增的只读实验可以从可见结构识别评价、参数与报价，交给主 Agent 选择来源。当前只处理合成只读任务，未接入登录、交易或任意站点。
 
+[浏览全部文件和职责](docs/file-tree.md) · [查看四层经验](docs/knowledge.md) · [用结构化需求推荐来源](docs/coverage.md)
+
+**谁整理 Wiki？** 参考宿主在一批访问正常结束后，按核验通过的范围触发 `memory dream`。Rust 读取本地证据，按规则整理并发布带版本的卡片。这个过程不调用主 Agent，也不需要重新打开网页。
+
 ## Try it / 先看它如何学会一次查询
 
 在仓库根目录用 Python 3.10+ 运行。下面三步可单独检查商城、网页变化和判分器，不需要模型或 Rust。
@@ -69,6 +73,17 @@ bash benchmarks/shops/with_qwen.sh python3 -m benchmarks.source_links
 
 在这批小样本上，短索引比完整 Wiki 少用约 84% 的选站输入 token，两组均完成 8/16。无经验组完成 12/16，其中 8 次来自双站任务。参考宿主默认省略冗长的关系列表，保留按需读取。
 
+### 主 Agent 也可以只说需要什么证据
+
+例如“看评价并比较两家报价”，主 Agent 提交 `reviews × 1` 和 `quote × 2`。Rust 从宿主允许访问的来源中找出满足要求的最小集合，缺少证据时返回缺口。宿主再复核指针和当前商品。
+
+```sh
+python3 -m benchmarks.shops.coverage --check-only
+bash benchmarks/shops/with_qwen.sh python3 -m benchmarks.shops.coverage
+```
+
+在两个模拟商城的 96 次对照中，给定正确需求后，Rust 选站和现场核验完成 24/24。由 Qwen2.5-0.5B 提取需求仅完成 8/24，低于由同一模型看简表直接选站的 14/24。当前保留为可选实验。[查看四组对照与可运行的接入示例](docs/coverage.md)。
+
 ## What should work / 第一版要证明什么
 
 让 Agent 分别学会查体验、核型号、查报价。在新对话里，给它一款从未查过的商品，要求找出常见问题和两家同规格报价。用户不必录制流程、指定来源或提醒它调用经验。若把问题改为只查官方净重，系统应跳过购物和评价页面。
@@ -86,6 +101,7 @@ PageReflex 提供可用能力、来源条件、结构化定位、会话管理和
 | [测试环境设计](docs/benchmark-environment.md) | 3.1、3.2 已确认。首批仅自建两座模拟商城，外部环境和真实网站后续独立评测 |
 | [消融实验](docs/ablation.md) · [网页变化生成器](docs/web-variation.md) | 已确认。八种单项变化，两种组合变化，另测修复前后的经验 |
 | [页面角色与跨站选源](docs/source-discovery.md) | 试验。六类页面角色、互补与替代关系、候选衔接、主 Agent 三组对照 |
+| [结构化需求与最少来源](docs/coverage.md) | 试验。分开测需求理解、最少选站与现场取证 |
 | [网页经验与按需注入](docs/knowledge.md) | 可运行原型。操作证据、流程笔记、站点 Wiki、可撤销索引与三组对照 |
 | [24 个合成场景](benchmarks/cases.json) | 用例定义，包含评测答案，禁止发送给被测模型 |
 | [人工确认示例](examples/confirm.html) | 本地浏览器打开，离线模拟，自定义 A2UI 1.0 组件子集 |
