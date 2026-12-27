@@ -22,6 +22,7 @@ jobs:
       - name: Check the score plan and run unit tests
         run: |
           python -m benchmarks.score check
+          python -m benchmarks.suite_report docs/results/codex-360.json --rescore
           python -m unittest discover -s tests -v
       - name: Install the browser test driver
         run: |

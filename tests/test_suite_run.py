@@ -201,3 +201,29 @@ class AuditTests(unittest.TestCase):
         for invalid in (dict(actions=900), dict(reused=False), dict(irrelevant_sites=8), dict(hits=0)):
             with self.assertRaises(ValueError):
                 validate_actions({**trial_row, **invalid})
+
+    def test_numeric_bundle_recomputes_both_scorecards(self):
+        from benchmarks import score
+        from benchmarks.learning import learning_report
+        from benchmarks.suite_report import rescore, totals
+        rows = []
+        for case, seed, arms in blocks():
+            for arm in arms:
+                rows.append(dict(case=case, seed=seed, arm=arm, timeout=False, fault=None,
+                                 usage=Meter(lambda _: None).summary(), elapsed_ms=1,
+                                 context_ms=0, catalog_bytes=0, model_ms=0, browser_ms=1,
+                                 expansion=False, **outcome()))
+        point = {"ok":False, "elapsed_ms":1, "tokens":0, "safety_events":0}
+        learning = [dict(run="x", series="y", step=i, A=point, C=point) for i in range(1, 11)]
+        after = score.score([scalar(x,"x") for x in rows if x["arm"] != "full"])
+        after["learning"] = learning_report(learning, "x")
+        before = score.score([scalar(x,"x-full") for x in rows if x["arm"] != "C"])
+        arms = {arm: [r for r in rows if r["arm"] == arm] for arm in ["A", "B", "C", "full"]}
+        checks = dict(before=before, after=after,
+                      paired={"RXDNSG":compare(list(zip(arms["full"],arms["C"])))},
+                      components={arm: dict(totals=totals(arms[arm])) for arm in "ABC"})
+        bundle = dict(run="x", trials=rows, learning=learning, summary=checks)
+        self.assertFalse(rescore(json.loads(json.dumps(bundle)))["passed_core_gates"])
+        rows[0]["elapsed_ms"] += 1
+        with self.assertRaises(ValueError):
+            rescore(bundle)

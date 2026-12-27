@@ -24,7 +24,7 @@
 
 ## 仓库文件树
 
-共 92 个受版本控制的文件，从仓库根目录展开。点击文件名可直接查看内容。构建产物、浏览器配置、个人数据库和本地报告不纳入本表。
+下列文件从仓库根目录展开。点击文件名可直接查看内容。构建产物、浏览器配置、个人数据库和本地报告不纳入本表。
 
 - **pagereflex/**
   - [README.md](../README.md)　项目入口、运行示例、当前能力和实验限制。
@@ -52,6 +52,7 @@
     - [\_\_init\_\_.py](../pagereflex/__init__.py)　声明原型包。
     - [ax.py](../pagereflex/ax.py)　通过 Chromium 调试协议读取无障碍树，定位当前节点、执行动作并等待页面就绪。
     - [paths.py](../pagereflex/paths.py)　定义带作用域的参数化路径，处理唯一匹配、失效和核验后写回。
+    - [catalog.py](../pagereflex/catalog.py)　按允许目录生成候选索引，校验临时编号、作用域和展开后的操作计划。
   - **benchmarks/**　评分协议与实验
     - [README.md](../benchmarks/README.md)　定义正式评测的对照组、验收门槛、证据和报告格式。
     - [\_\_init\_\_.py](../benchmarks/__init__.py)　声明离线评测工具包。
@@ -59,6 +60,14 @@
     - [score.py](../benchmarks/score.py)　校验用例、生成试次计划、检查配对完整性并应用核心门槛。
     - [learning.py](../benchmarks/learning.py)　根据连续配对记录计算重复任务的成本曲线和首次收回学习成本的时点。
     - [source_links.py](../benchmarks/source_links.py)　固定能力索引和模型，单独比较展示与省略关系列表时的选站表现。
+    - [suite_report.py](../benchmarks/suite_report.py)　独立验证记录、恢复已发生的用量，导出完整评分和公开复算材料。
+    - **suite/**　Codex 与 24 个受控模板
+      - [初始化](../benchmarks/suite/__init__.py) · [run.py](../benchmarks/suite/run.py)　安排三组试次、完整上下文对照、学习和断点。
+      - [codex.py](../benchmarks/suite/codex.py)　隔离 Codex 对话，校验模型、输出与用量回执。
+      - [measure.py](../benchmarks/suite/measure.py)　控制主 Agent 的输入、展开入口、计时和预算。
+      - [repeat.py](../benchmarks/suite/repeat.py)　重复与页面变化的模拟站、浏览器和证据判定。
+      - [compose.py](../benchmarks/suite/compose.py)　跨站组合与证据不足场景。
+      - [guarded.py](../benchmarks/suite/guarded.py)　内存身份、接管、审批、受控订单与独立判分。
     - **shops/**　两座模拟商城、参考宿主与独立诊断
       - [README.md](../benchmarks/shops/README.md)　说明本地商城的启动、诊断步骤和结果判读。
       - [\_\_init\_\_.py](../benchmarks/shops/__init__.py)　声明双店诊断包，标明与正式评分的边界。
@@ -72,7 +81,9 @@
       - [grade.py](../benchmarks/shops/grade.py)　对照商品事实、服务端事件和浏览器证据，独立判定 R01、N02 的答案。
       - [agent_browser.py](../benchmarks/shops/agent_browser.py)　隔离 agent-browser 会话，封装连接、快照、点击、输入与读取操作。
       - [host.py](../benchmarks/shops/host.py)　连接 Rust 与 Chromium，处理受限动作、模型请求、上下文交付和宿主核验。
-      - [planner.py](../benchmarks/shops/planner.py)　请求本地聊天模型选择当前控件，检查返回值并记录用量和耗时。
+      - [with_openai.sh](../benchmarks/shops/with_openai.sh)　为单次合成实验显式开启 Sol。
+      - [routing_journal.py](../benchmarks/shops/routing_journal.py)　记录各次请求、故障与成本，校验可恢复的种子。
+      - [planner.py](../benchmarks/shops/planner.py)　请求本地模型或显式配置的 Sol 选择当前控件，检查返回值并记录用量和耗时。
       - [memory.py](../benchmarks/shops/memory.py)　封装记忆命令，登记核验通过的范围，在批次结束时触发整理，执行前复核选站方案和指针。
       - [experiment.py](../benchmarks/shops/experiment.py)　比较 Rust 路径复用、模型选择和页面结构策略，单测同级按钮换位。
       - [recall.py](../benchmarks/shops/recall.py)　分两次进程演示学习、重启后复用和双店目录发现。
@@ -101,6 +112,10 @@
     - [benchmark-environment.md](benchmark-environment.md)　规划模拟网站、经验隔离与外部环境复核。
     - [web-variation.md](web-variation.md)　定义网页变化维度、触发条件与有效性验证。
     - [ablation.md](ablation.md)　规定模块消融的比较方式、统计口径和保留条件。
+    - [codex-suite.md](codex-suite.md)　主 Agent 评测范围、执行、断点恢复和复算。
+    - **results/**　公开的合成实验记录
+      - [360 条成绩和门槛](results/codex-360-2026-12-27.md) · [可复算数字包](results/codex-360.json) · [新版选站汇总](results/sol-p0.json)
+      - [双商城结果](results/sol-2026-12-27.md) · [选站记录](results/codex-host.json) · [模型连通](results/sol-smoke.json) · [汇总](results/sol-summary.json)
     - [rust-pilot.md](rust-pilot.md)　说明 Rust 运行时接入、浏览器与模型实验及其限制。
     - [dreaming.md](dreaming.md)　记录离线文案归纳、跨进程学习、反例隔离和使用命令。
     - [knowledge.md](knowledge.md)　解释四层经验结构、动态分页、版本指针和控件关系实验。
@@ -125,6 +140,9 @@
     - [test_planner.py](../tests/test_planner.py)　验证模型请求的本机限制、异常选择处理与 Token 计量。
     - [test_portals.py](../tests/test_portals.py)　验证角色对调、新页面结构、价格口径和实际访问证据。
     - [test_routing.py](../tests/test_routing.py)　验证上下文隔离、编号展开、关系开关及选站后的证据要求。
+    - [test_routing_journal.py](../tests/test_routing_journal.py)　测试选站成本、故障、配置匹配与整组恢复。
+    - [test_suite_run.py](../tests/test_suite_run.py)　测试临时对话、调用成本、独立审计和异常处理。
+    - [test_suite_repeat.py](../tests/test_suite_repeat.py) · [test_suite_compose.py](../tests/test_suite_compose.py) · [test_suite_guarded.py](../tests/test_suite_guarded.py)　验证六类场景、反例和浏览器证据。
     - [test_routing_report.py](../tests/test_routing_report.py)　验证额外访问、放弃、无效试次和共同成功配对的计分。
     - [test_score.py](../tests/test_score.py)　验证正式评分门槛、安全事件、正确停止与整批成本计算。
     - [test_shop_diagnostics.py](../tests/test_shop_diagnostics.py)　验证实际网页变化、旧价过渡和无效配对的识别。

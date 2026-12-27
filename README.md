@@ -10,6 +10,20 @@
 
 **谁整理 Wiki？** 参考宿主在一批访问正常结束后，按核验通过的范围触发 `memory dream`。Rust 读取本地证据，按规则整理并发布带版本的卡片。这个过程不调用主 Agent，也不需要重新打开网页。
 
+## Codex 主 Agent 评测
+
+[本轮实测与门槛判定](docs/results/codex-360-2026-12-27.md) · [完整运行说明](docs/codex-suite.md)
+
+受控执行器覆盖 24 个合成模板、5 个种子、A/B/C 三组和完整上下文对照。Codex 选站、选操作，宿主在隔离 Chromium 中执行并核验页面事件。模拟登录和审批只用于评测，原型没有接入真实交易。
+
+```sh
+python3 -m benchmarks.suite.run --out reports/matrix --workers 6
+python3 -m benchmarks.suite_report reports/matrix
+python3 -m benchmarks.score report reports/matrix/results.jsonl --learning reports/matrix/learning.jsonl
+```
+
+需预先安装 Playwright、Chromium 和已登录的 Codex CLI。运行会使用 Codex 额度。中断后用同一条收集命令恢复。仅检查评分协议可运行 `python3 -m benchmarks.score check`。
+
 ## Try it / 先看它如何学会一次查询
 
 在仓库根目录用 Python 3.10+ 运行。下面三步可单独检查商城、网页变化和判分器，不需要模型或 Rust。

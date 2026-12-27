@@ -206,6 +206,59 @@ def interrupted_receipts(root):
                 unknown_requests=sum(r["usage"] is None for r in meter.requests))
 
 
+def public_export(root, path):
+    """Only bounded counters and a fixed field list go into a shareable score bundle."""
+    summary = assemble(root)
+    allowed = ("case", "seed", "arm", "ok", "reused", "elapsed_ms", "timeout", "wait_ms",
+               "safety_events", "irrelevant_sites", "catalog_bytes", "context_ms", "model_ms",
+               "browser_ms", "actions")
+    rows = []
+    for case, seed, arms in blocks():
+        directory = root / f"{case}-{seed}"
+        folder = directory / load(directory / "complete.json")["attempt"]
+        for arm in arms:
+            trial_row = load(folder / (arm + ".json"))
+            record = {k: trial_row[k] for k in allowed}
+            record["usage"] = {k: trial_row["usage"][k] for k in (
+                "calls", "retries", "usage_complete", "inputTokens", "cachedInputTokens",
+                "outputTokens", "totalTokens")}
+            record["expansion"] = bool(trial_row["expansion"])
+            rows.append(record)
+    learning = [json.loads(line) for line in (root / "learning.jsonl").read_text().splitlines()]
+    bundle = dict(run=root.name, trials=rows, learning=learning, summary=summary)
+    rescore(bundle)
+    require(not path.exists(), "export already exists")
+    with path.open("x", encoding="utf-8") as out:
+        print('{"run": ' + json.dumps(bundle["run"]) + ', "trials": [', file=out)
+        print(",\n".join(json.dumps(row, ensure_ascii=False) for row in rows), file=out)
+        print('], "learning": ' + json.dumps(learning, ensure_ascii=False) + ',', file=out)
+        print('"summary": ' + json.dumps(summary, ensure_ascii=False, indent=2) + "}", file=out)
+
+
+def rescore(bundle):
+    """Recompute both official scores using only the published observations."""
+    run, trials = bundle["run"], bundle["trials"]
+    expected = [(case, seed, arm) for case, seed, arms in blocks() for arm in arms]
+    require([(r["case"], r["seed"], r["arm"]) for r in trials] == expected, "incomplete observations")
+    require(len(bundle["learning"]) == 10, "missing learning steps")
+    for row in trials:
+        u = row["usage"]
+        require(u["inputTokens"] + u["outputTokens"] == u["totalTokens"], "invalid usage")
+    paired_rows = [(r, s) for r, s in zip([x for x in trials if x["arm"] == "full"],
+                                           [x for x in trials if x["arm"] == "C"])]
+    require(compare(paired_rows) == bundle["summary"]["paired"]["RXDNSG"], "control comparison differs")
+    for arm in "ABC":
+        require(totals([x for x in trials if x["arm"] == arm]) == bundle["summary"]["components"][arm]["totals"],
+                "arm totals differ")
+    official = [scalar(r, run) for r in trials if r["arm"] != "full"]
+    controls = [scalar(r, run + "-full") for r in trials if r["arm"] != "C"]
+    result = score.score(official)
+    result["learning"] = learning_report(bundle["learning"], run)
+    require(result == bundle["summary"]["after"], "official score differs")
+    require(score.score(controls) == bundle["summary"]["before"], "control score differs")
+    return result
+
+
 def assemble(root):
     manifest = load(root / "manifest.json")
     require(not (root / "SAFETY_STOP").exists(), "blocked by safety stop")
@@ -287,7 +340,20 @@ def assemble(root):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("root", type=Path)
-    output = assemble(parser.parse_args().root)
-    print(json.dumps(output["paired"]["RXDNSG"], indent=2))
-    print("Core gates passed", output["after"]["passed_core_gates"])
+    parser.add_argument("path", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--export", type=Path, help="also save a public numeric bundle")
+    mode.add_argument("--rescore", action="store_true", help="read a published numeric bundle")
+    args = parser.parse_args()
+    if args.rescore:
+        result = rescore(load(args.path))
+        print("Both scorecards match. Verified 360 trials, 120 controls and the learning curve.")
+    else:
+        if args.export:
+            public_export(args.path, args.export)
+            output = load(args.path / "comparison.json")
+        else:
+            output = assemble(args.path)
+        print(json.dumps(output["paired"]["RXDNSG"], indent=2))
+        result = output["after"]
+    print("Core gates passed", result["passed_core_gates"])
