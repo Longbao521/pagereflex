@@ -17,15 +17,37 @@ def instrument(session):
       window.shopEvents = [];
       window.capacitySteps = [];
       window.openedPanels = [];
-      window.addEventListener('click', e => {
-        if (e.target.matches('.panel button[aria-expanded]')) {
-          window.openedPanels.push(e.target.innerText.trim());
-        }
-        if (e.target.matches('button.capacity')) {
-          window.capacitySteps.push(document.querySelector('[role=group]').hidden
-                                    && !!e.target.getClientRects().length);
-        }
-      }, true);
+      window.panelTrace = [];
+      (() => {
+        const pending = new WeakMap();
+        const visible = node => !!node?.getClientRects().length &&
+            getComputedStyle(node).visibility === 'visible';
+        window.addEventListener('click', e => {
+          const button = e.composedPath().find(n => n.matches?.('.panel button'));
+          if (!button) return;
+          const panel = button.closest('.panel');
+          const control = button.matches('.choose') ? 'picker' :
+              button.matches('.delivery') ? 'delivery' :
+              button.matches('.capacity') ? 'capacity' :
+              button.matches('[role=group] button') ? 'option' : 'unknown';
+          const entry = {control, label:button.innerText.trim()};
+          pending.set(e, {panel, entry});
+          window.panelTrace.push(entry);
+          if (button.matches('[aria-expanded]')) window.openedPanels.push(entry.label);
+          if (control === 'capacity') {
+            window.capacitySteps.push(panel.querySelector('[role=group]').hidden && visible(button));
+          }
+        }, true);
+        // No bubble receipt, or multiple visible regions, cannot prove a transition.
+        window.addEventListener('click', e => {
+          const action = pending.get(e);
+          if (!action) return;
+          const {panel, entry} = action;
+          const states = {shipping:'#shipping', capacity:'.capacity', options:'[role=group]'};
+          const shown = Object.keys(states).filter(k => visible(panel.querySelector(states[k])));
+          entry.after = shown.length === 1 ? shown[0] : 'unknown';
+        });
+      })();
       window.addEventListener('shop', e => {
         const out = document.querySelector('output');
         window.shopEvents.push({event:e.detail.event, spec:e.detail.spec,
@@ -34,6 +56,24 @@ def instrument(session):
           price:Number(out.querySelector('.amount').textContent)});
       });
     """})
+
+
+def disclosure_probe(page: AXPage) -> dict:
+    """Collect evaluator evidence even when a run stopped before the verifier."""
+    return page.js("""({
+        labels: [...document.querySelectorAll('.panel button[aria-expanded]:enabled')]
+            .filter(b => b.getClientRects().length).map(b => b.innerText.trim()),
+        clicks: window.openedPanels, trace: window.panelTrace
+    })""")
+
+
+def expected_trace(picker: str, spec: str | None, capacity=False) -> list[dict]:
+    trace = [dict(control="picker", label=picker, after="capacity" if capacity else "options")]
+    if capacity:
+        trace.append(dict(control="capacity", label="选择容量", after="options"))
+    if spec is not None:
+        trace.append(dict(control="option", label=spec, after="options"))
+    return trace
 
 
 def search_probe(page: AXPage) -> dict:
@@ -65,7 +105,7 @@ def observe(page: AXPage, site: str, requested: str, record) -> dict:
                 disabled, picker:panel.querySelector('.choose').innerText,
                 labels:[...panel.querySelectorAll('button[aria-expanded]:enabled')]
                     .filter(visible).map(b => b.innerText.trim()),
-                clicks:window.openedPanels ?? null,
+                clicks:window.openedPanels ?? null, trace:window.panelTrace ?? null,
                 extra:window.capacitySteps ?? null, timeline:window.shopEvents ?? null};
     })()""")
     if not result:
@@ -106,8 +146,17 @@ def validate(scenario, probes, events, control):
             expected.insert(0 if scenario.seed % 2 else 1, shipping)
         if a.get("labels") != expected or [b for b in a["buttons"] if b in expected] != expected:
             errors.append("disclosure labels or order")
-        if a.get("clicks") != [name]:
-            errors.append("disclosure clicks")
+    for site, probe in probes.items():
+        picker = name if site == "a" else "选择规格"
+        product, = (p for p in scenario.catalog[site] if p.model == scenario.model)
+        spec = scenario.spec if any(o.spec == scenario.spec for o in product.offers) else None
+        trace = expected_trace(picker, spec, site == "b" and "M06" in changes)
+        if probe.get("clicks") != [picker] or probe.get("trace") != trace:
+            errors.append(f"{site} panel actions")
+        requests = [(e.get("id"), e.get("spec")) for e in events
+                    if e.get("site") == site and e.get("event") == "quote_requested"]
+        if requests != ([(product.id, spec)] if spec else []):
+            errors.append(f"{site} quote requests")
     if a["picker"] != name or a["buttons"].count(name) != 1:
         errors.append("picker label")
     if a["available"] != control["a"]["available"]:

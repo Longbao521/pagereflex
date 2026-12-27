@@ -70,11 +70,13 @@ pointer=$(printf '%s\n' "$index" | python3 -c 'import json,sys; print(json.load(
 printf '{"scope":%s,"pointer":"%s"}\n' "$scope" "$pointer" | "$bin" memory resolve "$db"
 ```
 
-[Python 参考宿主](../benchmarks/shops/memory.py)用 `Memory(..., query=..., on_context=...)` 获取索引，批次正常结束时自动整理有成功报价的范围。[其他宿主](../src/main.rs)在持久化任务中传可选字段 `"inject":{"tag":"next_page","limit":1,"budget_bytes":200}`。收到 `op=context` 时确认布尔值，拒绝后不会操作浏览器。省略 `inject` 可继续使用旧协议。离线时传当前范围给 `memory dream`，用 `memory wiki` 查看结果。`memory dream` 的 `status` 对应文案规则，效果策略的资格以 Wiki 中的 `effect_ready` 为准。
+[Python 参考宿主](../benchmarks/shops/memory.py)用 `Memory(..., query=..., on_context=...)` 获取索引，批次正常结束时自动整理有成功报价的范围。[其他宿主](../src/main.rs)在持久化任务中传可选字段 `"inject":{"tag":"next_page","limit":1,"budget_bytes":200}`。收到 `op=context` 时确认布尔值，拒绝后不会操作浏览器。省略 `inject` 仅取消索引注入。所有查询仍需[动作协议 v2](rust-pilot.md#动作协议-v2) 协商。离线时传当前范围给 `memory dream`，用 `memory wiki` 查看结果。`memory dream` 的 `status` 对应文案规则，效果策略的资格以 Wiki 中的 `effect_ready` 为准。
 
 标签按组名、角色或标签精确匹配，依固定顺序返回。默认最多 3 条、512 字节，允许 1 至 8 条、16 至 4096 字节。预算按紧凑 UTF-8 JSON 索引计算，放不下时返回空组。展开请求的字节数另计，由宿主决定展开多少。暂未实现个性化排序。
 
 ## 对照实验
+
+[P0 复测](results/binding-p0-2026-12-27.md)中，三种策略在两个浏览器入口下分别通过 25/25。对照组也使用现场核验。正确率相同时，这批任务没有测出历史策略的额外收益。以下保留早期实验作比较。
 
 [三组实验](../benchmarks/shops/wiki.py)使用甲店同一模板和 5 个种子。每个种子用三个不同商品学习，关闭数据库，每次测量复制原快照、启动新浏览器，轮换策略顺序。所有组都禁止模型推理。遇到歧义只能拒绝时，计入未完成。另有 15 次学习，75 次测量，合计 90 次浏览器访问，独立于正式 360 次评测。
 

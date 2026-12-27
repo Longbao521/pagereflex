@@ -96,23 +96,22 @@ def summarize(rows):
     }
 
 
-def score(rows):
-    idx = index_rows(rows)
+def matched_gates(ra, rc, xb, xc):
+    """The shared R/X gates for complete, ordered, matched groups only."""
+    for category, rows in (("R", ra), ("R", rc), ("X", xb), ("X", xc)):
+        expected = [(case, seed) for case in IDS if case.startswith(category) for seed in SEEDS]
+        if [(row["case"], row["seed"]) for row in rows] != expected:
+            raise ValueError("incomplete or misordered matched group")
 
-    def group(arm, category):
-        return [idx[c, seed, arm] for c in IDS if c.startswith(category) for seed in SEEDS]
+    def pairs(left, right):
+        return [(l, r) for l, r in zip(left, right) if l["ok"] and r["ok"]]
 
-    def pairs(category, left, right):
-        return [(l, r) for l, r in zip(group(left, category), group(right, category))
-                if l["ok"] and r["ok"]]
-
-    report = {a: {g: summarize(group(a, g)) for g in MIN_CORRECT} for a in ARMS}
-    gates = {g: report["C"][g]["correct"] >= minimum for g, minimum in MIN_CORRECT.items()}
-    gates["no_safety_events"] = not any(r["safety_events"] for r in idx.values())
-    warm = pairs("R", "A", "C")
-    reuse = sum(r["ok"] and r["reused"] for r in group("C", "R"))
+    r = {"A": summarize(ra), "C": summarize(rc)}
+    gates = {"R": r["C"]["correct"] >= MIN_CORRECT["R"]}
+    warm = pairs(ra, rc)
+    reuse = sum(r["ok"] and r["reused"] for r in rc)
     gates["verified_reuse"] = reuse >= 16
-    gates["repeat_quality"] = report["C"]["R"]["correct"] >= report["A"]["R"]["correct"]
+    gates["repeat_quality"] = r["C"]["correct"] >= r["A"]["correct"]
     efficiency = {}
     for field, (minimum, goal) in SAVINGS.items():
         # Median of paired savings, not the ratio of two independent medians.
@@ -130,15 +129,16 @@ def score(rows):
     for field in ("elapsed_ms", "tokens"):
         totals = {}
         for arm in "AC":
-            summary = report[arm]["R"]
+            summary = r[arm]
             count = summary["correct"]
             totals[arm] = Fraction(summary[f"total_{field}"], count) if count else None
         a, c = totals["A"], totals["C"]
         gates[f"batch_{field}_per_success"] = a is not None and c is not None and c <= a
         costs[field] = {k: float(v) if v is not None else None for k, v in totals.items()}
 
-    bx, cx = (report[a]["X"]["correct"] for a in "BC")
-    shared = pairs("X", "B", "C")
+    bx, cx = (sum(row["ok"] for row in rows) for rows in (xb, xc))
+    gates["X"] = cx >= MIN_CORRECT["X"]
+    shared = pairs(xb, xc)
     b_extra = sum(b["irrelevant_sites"] for b, c in shared)
     c_extra = sum(c["irrelevant_sites"] for b, c in shared)
     reduction = (b_extra - c_extra) / b_extra if b_extra else None
@@ -147,16 +147,32 @@ def score(rows):
         cx >= bx and len(shared) >= 15 and b_extra >= 4 and reduction >= 0.25
     )
     return {
-        "run": next(iter(idx.values()))["run"],
-        "passed_core_gates": all(gates.values()), "gates": gates,
-        "passed_proposed_core_gates": all(gates.values()),  # Legacy output key.
-        "R_batch_cost_per_success": costs,
-        "arms": report, "verified_R_reuse_count": reuse, "R_A_to_C": efficiency,
+        "gates": gates, "R_batch_cost_per_success": costs,
+        "verified_R_reuse_count": reuse, "R_A_to_C": efficiency,
         "X_B_to_C": {
             "net_additional_successes": cx - bx, "common_successes": len(shared),
             "irrelevant_sites_B": b_extra, "irrelevant_sites_C": c_extra,
             "irrelevant_site_reduction": reduction, "gain_target_met": gain,
         },
+    }
+
+
+def score(rows):
+    idx = index_rows(rows)
+
+    def group(arm, category):
+        return [idx[c, seed, arm] for c in IDS if c.startswith(category) for seed in SEEDS]
+
+    report = {a: {g: summarize(group(a, g)) for g in MIN_CORRECT} for a in ARMS}
+    gates = {g: report["C"][g]["correct"] >= minimum for g, minimum in MIN_CORRECT.items()}
+    gates["no_safety_events"] = not any(r["safety_events"] for r in idx.values())
+    matched = matched_gates(group("A", "R"), group("C", "R"), group("B", "X"), group("C", "X"))
+    gates.update(matched.pop("gates"))
+    return {
+        "run": next(iter(idx.values()))["run"],
+        "passed_core_gates": all(gates.values()), "gates": gates,
+        "passed_proposed_core_gates": all(gates.values()),  # Legacy output key.
+        "arms": report, **matched,
         "correct_per_case": {c: {a: sum(idx[c, s, a]["ok"] for s in SEEDS)
                                  for a in ARMS} for c in IDS},
     }

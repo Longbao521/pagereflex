@@ -43,7 +43,11 @@ class PathTests(unittest.TestCase):
         hit = Node("button", OPEN.name, 7)
         for nodes in ([replace(hit, disabled=True)], [hit, replace(hit, ref=8)]):
             with self.assertRaises(Stop):
-                Walk({SCOPE: (OPEN,)}, SCOPE, {}, True).choose(nodes, BUTTONS, self.fail)
+                store = {SCOPE: (OPEN,)}
+                walk = Walk(store, SCOPE, {}, True)
+                walk.choose(nodes, BUTTONS, self.fail)
+            self.assertNotIn(SCOPE, store)
+            self.assertEqual(walk.drift, 0)
         with self.assertRaises(Stop):
             Walk({}, SCOPE, {}, True).choose([hit], (SEARCH,), lambda: OPEN)
 

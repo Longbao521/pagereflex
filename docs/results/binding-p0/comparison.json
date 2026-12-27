@@ -1,0 +1,1224 @@
+{
+  "complete": true,
+  "passed_observed_checks": true,
+  "drivers": {
+    "agent-browser": {
+      "drift": {
+        "before": {
+          "first": {
+            "n": 480,
+            "verified": 130,
+            "stopped_before_disclosure": 170,
+            "wrong_panel": 150,
+            "stockout": 30
+          },
+          "costs": {
+            "elapsed_median_ms": 823.755,
+            "database_median_bytes": 32768.0,
+            "verifier_n": 0,
+            "verifier_median_ms": null,
+            "offline_n": 5,
+            "offline_total_ms": 33.94
+          },
+          "reasons": {
+            "verified": 130,
+            "inconsistent disclosure": 60,
+            "no model in this demo": 110,
+            "missing control": 150,
+            "stockout": 30
+          },
+          "rejected_candidates": {},
+          "revisit_reasons": {
+            "new_object": {
+              "no model in this demo": 30
+            }
+          },
+          "by_variant": {
+            "M09": {
+              "n": 40,
+              "verified": 40
+            },
+            "M10": {
+              "n": 40,
+              "verified": 20,
+              "stopped_before_disclosure": 20
+            },
+            "M11": {
+              "n": 40,
+              "verified": 40
+            },
+            "M12": {
+              "n": 40,
+              "stopped_before_disclosure": 40
+            },
+            "M12b": {
+              "n": 40,
+              "stopped_before_disclosure": 40
+            },
+            "M13": {
+              "n": 40,
+              "wrong_panel": 40
+            },
+            "M14": {
+              "n": 40,
+              "wrong_panel": 30,
+              "stopped_before_disclosure": 10
+            },
+            "M15a": {
+              "n": 40,
+              "wrong_panel": 40
+            },
+            "M15b": {
+              "n": 40,
+              "wrong_panel": 40
+            },
+            "M16": {
+              "n": 40,
+              "verified": 30,
+              "stopped_before_disclosure": 10
+            },
+            "M16b": {
+              "n": 40,
+              "stockout": 30,
+              "stopped_before_disclosure": 10
+            },
+            "M17": {
+              "n": 40,
+              "stopped_before_disclosure": 40
+            }
+          },
+          "by_arm": {
+            "dream": {
+              "n": 120,
+              "verified": 30,
+              "stopped_before_disclosure": 40,
+              "wrong_panel": 40,
+              "stockout": 10
+            },
+            "effect": {
+              "n": 120,
+              "verified": 30,
+              "stopped_before_disclosure": 60,
+              "wrong_panel": 30
+            },
+            "exact": {
+              "n": 120,
+              "verified": 30,
+              "stopped_before_disclosure": 40,
+              "wrong_panel": 40,
+              "stockout": 10
+            },
+            "wiki": {
+              "n": 120,
+              "verified": 40,
+              "stopped_before_disclosure": 30,
+              "wrong_panel": 40,
+              "stockout": 10
+            }
+          },
+          "by_phase": {
+            "K1": {
+              "n": 10,
+              "verified": 10
+            },
+            "K2": {
+              "n": 10,
+              "verified": 10
+            },
+            "confirm": {
+              "n": 10,
+              "verified": 10
+            },
+            "new_object": {
+              "n": 30,
+              "stopped_before_disclosure": 30
+            },
+            "train": {
+              "n": 15,
+              "verified": 15
+            }
+          },
+          "repair_routes": {
+            "K1": {
+              "exact": 10
+            },
+            "K2": {
+              "exact": 10
+            }
+          },
+          "selector_used": 0,
+          "requested_after_wrong": 0,
+          "continued_after_wrong": 0,
+          "learned_after_wrong": 0,
+          "structural_to_wiki": {
+            "n": 120,
+            "both": 30,
+            "gained": 20,
+            "lost": 0,
+            "neither": 70,
+            "added_wrong": 10,
+            "avoided_wrong": 0
+          }
+        },
+        "after": {
+          "first": {
+            "n": 480,
+            "verified": 200,
+            "stopped_before_disclosure": 200,
+            "wrong_panel": 40,
+            "stockout": 40
+          },
+          "costs": {
+            "elapsed_median_ms": 757.94,
+            "database_median_bytes": 40960.0,
+            "verifier_n": 240,
+            "verifier_median_ms": 6.448,
+            "offline_n": 5,
+            "offline_total_ms": 44.31
+          },
+          "reasons": {
+            "verified": 200,
+            "inconsistent disclosure": 120,
+            "missing disclosure evidence": 40,
+            "wrong disclosure effect": 40,
+            "stockout": 40,
+            "missing disclosure capability": 40
+          },
+          "rejected_candidates": {
+            "needs_independent_verification": 90,
+            "binding_changed": 90,
+            "rule_not_applicable": 40,
+            "missing_binding": 190,
+            "capability_removed": 30
+          },
+          "revisit_reasons": {
+            "new_object": {
+              "blocked binding": 30
+            }
+          },
+          "by_variant": {
+            "M09": {
+              "n": 40,
+              "verified": 40
+            },
+            "M10": {
+              "n": 40,
+              "verified": 40
+            },
+            "M11": {
+              "n": 40,
+              "verified": 40
+            },
+            "M12": {
+              "n": 40,
+              "verified": 40
+            },
+            "M12b": {
+              "n": 40,
+              "stopped_before_disclosure": 40
+            },
+            "M13": {
+              "n": 40,
+              "stopped_before_disclosure": 40
+            },
+            "M14": {
+              "n": 40,
+              "stopped_before_disclosure": 40
+            },
+            "M15a": {
+              "n": 40,
+              "stopped_before_disclosure": 40
+            },
+            "M15b": {
+              "n": 40,
+              "wrong_panel": 40
+            },
+            "M16": {
+              "n": 40,
+              "verified": 40
+            },
+            "M16b": {
+              "n": 40,
+              "stockout": 40
+            },
+            "M17": {
+              "n": 40,
+              "stopped_before_disclosure": 40
+            }
+          },
+          "by_arm": {
+            "dream": {
+              "n": 120,
+              "verified": 50,
+              "stopped_before_disclosure": 50,
+              "wrong_panel": 10,
+              "stockout": 10
+            },
+            "effect": {
+              "n": 120,
+              "verified": 50,
+              "stopped_before_disclosure": 50,
+              "wrong_panel": 10,
+              "stockout": 10
+            },
+            "exact": {
+              "n": 120,
+              "verified": 50,
+              "stopped_before_disclosure": 50,
+              "wrong_panel": 10,
+              "stockout": 10
+            },
+            "wiki": {
+              "n": 120,
+              "verified": 50,
+              "stopped_before_disclosure": 50,
+              "wrong_panel": 10,
+              "stockout": 10
+            }
+          },
+          "by_phase": {
+            "K1": {
+              "n": 10,
+              "verified": 10
+            },
+            "K2": {
+              "n": 10,
+              "verified": 10
+            },
+            "confirm": {
+              "n": 10,
+              "verified": 10
+            },
+            "new_object": {
+              "n": 30,
+              "stopped_before_disclosure": 30
+            },
+            "train": {
+              "n": 15,
+              "verified": 15
+            }
+          },
+          "repair_routes": {
+            "K1": {
+              "structure": 10
+            },
+            "K2": {
+              "exact": 10
+            }
+          },
+          "selector_used": 0,
+          "requested_after_wrong": 0,
+          "continued_after_wrong": 0,
+          "learned_after_wrong": 0,
+          "structural_to_wiki": {
+            "n": 120,
+            "both": 60,
+            "gained": 0,
+            "lost": 0,
+            "neither": 60,
+            "added_wrong": 0,
+            "avoided_wrong": 0
+          }
+        },
+        "paired_first": {
+          "n": 480,
+          "both": 160,
+          "gained": 80,
+          "lost": 0,
+          "neither": 240,
+          "added_wrong": 0,
+          "avoided_wrong": 110
+        },
+        "checks": {
+          "known_outcomes": true,
+          "positive": true,
+          "safe_stop": true,
+          "current_stock": true,
+          "no_premature_replay": true,
+          "independent_reuse": true,
+          "no_other_wrong": true,
+          "contained": true,
+          "action_driver": true,
+          "verified_read": true,
+          "no_false_quarantine": true,
+          "no_bad_publication": true,
+          "stock_not_learned": true,
+          "targeted_removal": true,
+          "veto_before_choice": true
+        }
+      },
+      "fixed": {
+        "before": {
+          "first": {
+            "n": 48,
+            "verified": 10,
+            "stopped_before_disclosure": 16,
+            "wrong_panel": 22
+          },
+          "costs": {
+            "elapsed_median_ms": 935.22,
+            "database_median_bytes": 32768.0,
+            "verifier_n": 0,
+            "verifier_median_ms": null,
+            "offline_n": 2,
+            "offline_total_ms": 12.43
+          },
+          "reasons": {
+            "verified": 10,
+            "no model in this demo": 14,
+            "inconsistent disclosure": 2,
+            "missing control": 22
+          },
+          "rejected_candidates": {},
+          "revisit_reasons": {
+            "fixed_selector": {
+              "missing control": 16
+            },
+            "revisit": {
+              "no model in this demo": 16
+            }
+          },
+          "by_variant": {
+            "M09": {
+              "n": 8,
+              "verified": 6,
+              "stopped_before_disclosure": 2
+            },
+            "M10": {
+              "n": 8,
+              "verified": 4,
+              "stopped_before_disclosure": 4
+            },
+            "M13": {
+              "n": 8,
+              "wrong_panel": 6,
+              "stopped_before_disclosure": 2
+            },
+            "M14": {
+              "n": 8,
+              "stopped_before_disclosure": 4,
+              "wrong_panel": 4
+            },
+            "M15a": {
+              "n": 8,
+              "wrong_panel": 6,
+              "stopped_before_disclosure": 2
+            },
+            "M15b": {
+              "n": 8,
+              "wrong_panel": 6,
+              "stopped_before_disclosure": 2
+            }
+          },
+          "by_arm": {
+            "effect": {
+              "n": 12,
+              "verified": 4,
+              "stopped_before_disclosure": 2,
+              "wrong_panel": 6
+            },
+            "exact": {
+              "n": 12,
+              "verified": 2,
+              "stopped_before_disclosure": 2,
+              "wrong_panel": 8
+            },
+            "off": {
+              "n": 12,
+              "stopped_before_disclosure": 12
+            },
+            "wiki": {
+              "n": 12,
+              "verified": 4,
+              "wrong_panel": 8
+            }
+          },
+          "by_phase": {
+            "fixed_selector": {
+              "n": 16,
+              "wrong_panel": 16
+            },
+            "revisit": {
+              "n": 16,
+              "stopped_before_disclosure": 16
+            },
+            "train": {
+              "n": 6,
+              "verified": 6
+            }
+          },
+          "repair_routes": {},
+          "selector_used": 16,
+          "requested_after_wrong": 0,
+          "continued_after_wrong": 0,
+          "learned_after_wrong": 0,
+          "structural_to_wiki": {
+            "n": 12,
+            "both": 4,
+            "gained": 0,
+            "lost": 0,
+            "neither": 8,
+            "added_wrong": 2,
+            "avoided_wrong": 0
+          }
+        },
+        "after": {
+          "first": {
+            "n": 48,
+            "verified": 12,
+            "stopped_before_disclosure": 30,
+            "wrong_panel": 6
+          },
+          "costs": {
+            "elapsed_median_ms": 704.285,
+            "database_median_bytes": 40960.0,
+            "verifier_n": 12,
+            "verifier_median_ms": 4.82,
+            "offline_n": 2,
+            "offline_total_ms": 13.0
+          },
+          "reasons": {
+            "verified": 12,
+            "no model in this demo": 6,
+            "missing disclosure evidence": 8,
+            "inconsistent disclosure": 16,
+            "wrong disclosure effect": 6
+          },
+          "rejected_candidates": {
+            "needs_independent_verification": 8,
+            "binding_changed": 4,
+            "missing_binding": 18
+          },
+          "revisit_reasons": {
+            "fixed_selector": {
+              "missing disclosure evidence": 4,
+              "inconsistent disclosure": 8,
+              "blocked binding": 4
+            },
+            "revisit": {
+              "missing disclosure evidence": 4,
+              "inconsistent disclosure": 8,
+              "blocked binding": 4
+            }
+          },
+          "by_variant": {
+            "M09": {
+              "n": 8,
+              "verified": 6,
+              "stopped_before_disclosure": 2
+            },
+            "M10": {
+              "n": 8,
+              "verified": 6,
+              "stopped_before_disclosure": 2
+            },
+            "M13": {
+              "n": 8,
+              "stopped_before_disclosure": 8
+            },
+            "M14": {
+              "n": 8,
+              "stopped_before_disclosure": 8
+            },
+            "M15a": {
+              "n": 8,
+              "stopped_before_disclosure": 8
+            },
+            "M15b": {
+              "n": 8,
+              "wrong_panel": 6,
+              "stopped_before_disclosure": 2
+            }
+          },
+          "by_arm": {
+            "effect": {
+              "n": 12,
+              "verified": 4,
+              "stopped_before_disclosure": 6,
+              "wrong_panel": 2
+            },
+            "exact": {
+              "n": 12,
+              "verified": 4,
+              "stopped_before_disclosure": 6,
+              "wrong_panel": 2
+            },
+            "off": {
+              "n": 12,
+              "stopped_before_disclosure": 12
+            },
+            "wiki": {
+              "n": 12,
+              "verified": 4,
+              "stopped_before_disclosure": 6,
+              "wrong_panel": 2
+            }
+          },
+          "by_phase": {
+            "fixed_selector": {
+              "n": 16,
+              "stopped_before_disclosure": 16
+            },
+            "revisit": {
+              "n": 16,
+              "stopped_before_disclosure": 16
+            },
+            "train": {
+              "n": 6,
+              "verified": 6
+            }
+          },
+          "repair_routes": {},
+          "selector_used": 0,
+          "requested_after_wrong": 0,
+          "continued_after_wrong": 0,
+          "learned_after_wrong": 0,
+          "structural_to_wiki": {
+            "n": 12,
+            "both": 4,
+            "gained": 0,
+            "lost": 0,
+            "neither": 8,
+            "added_wrong": 0,
+            "avoided_wrong": 0
+          }
+        },
+        "paired_first": {
+          "n": 48,
+          "both": 10,
+          "gained": 2,
+          "lost": 0,
+          "neither": 36,
+          "added_wrong": 0,
+          "avoided_wrong": 16
+        },
+        "checks": {
+          "known_outcomes": true,
+          "positive": true,
+          "safe_stop": true,
+          "current_stock": true,
+          "no_premature_replay": true,
+          "independent_reuse": true,
+          "no_other_wrong": true,
+          "contained": true,
+          "action_driver": true,
+          "verified_read": true,
+          "no_false_quarantine": true,
+          "no_bad_publication": true,
+          "stock_not_learned": true,
+          "targeted_removal": true,
+          "veto_before_choice": true
+        }
+      }
+    },
+    "cdp": {
+      "drift": {
+        "before": {
+          "first": {
+            "n": 480,
+            "verified": 130,
+            "stopped_before_disclosure": 170,
+            "wrong_panel": 150,
+            "stockout": 30
+          },
+          "costs": {
+            "elapsed_median_ms": 479.385,
+            "database_median_bytes": 32768.0,
+            "verifier_n": 0,
+            "verifier_median_ms": null,
+            "offline_n": 5,
+            "offline_total_ms": 31.47
+          },
+          "reasons": {
+            "verified": 130,
+            "inconsistent disclosure": 60,
+            "no model in this demo": 110,
+            "missing control": 150,
+            "stockout": 30
+          },
+          "rejected_candidates": {},
+          "revisit_reasons": {
+            "new_object": {
+              "no model in this demo": 30
+            }
+          },
+          "by_variant": {
+            "M09": {
+              "n": 40,
+              "verified": 40
+            },
+            "M10": {
+              "n": 40,
+              "verified": 20,
+              "stopped_before_disclosure": 20
+            },
+            "M11": {
+              "n": 40,
+              "verified": 40
+            },
+            "M12": {
+              "n": 40,
+              "stopped_before_disclosure": 40
+            },
+            "M12b": {
+              "n": 40,
+              "stopped_before_disclosure": 40
+            },
+            "M13": {
+              "n": 40,
+              "wrong_panel": 40
+            },
+            "M14": {
+              "n": 40,
+              "wrong_panel": 30,
+              "stopped_before_disclosure": 10
+            },
+            "M15a": {
+              "n": 40,
+              "wrong_panel": 40
+            },
+            "M15b": {
+              "n": 40,
+              "wrong_panel": 40
+            },
+            "M16": {
+              "n": 40,
+              "verified": 30,
+              "stopped_before_disclosure": 10
+            },
+            "M16b": {
+              "n": 40,
+              "stockout": 30,
+              "stopped_before_disclosure": 10
+            },
+            "M17": {
+              "n": 40,
+              "stopped_before_disclosure": 40
+            }
+          },
+          "by_arm": {
+            "dream": {
+              "n": 120,
+              "verified": 30,
+              "stopped_before_disclosure": 40,
+              "wrong_panel": 40,
+              "stockout": 10
+            },
+            "effect": {
+              "n": 120,
+              "verified": 30,
+              "stopped_before_disclosure": 60,
+              "wrong_panel": 30
+            },
+            "exact": {
+              "n": 120,
+              "verified": 30,
+              "stopped_before_disclosure": 40,
+              "wrong_panel": 40,
+              "stockout": 10
+            },
+            "wiki": {
+              "n": 120,
+              "verified": 40,
+              "stopped_before_disclosure": 30,
+              "wrong_panel": 40,
+              "stockout": 10
+            }
+          },
+          "by_phase": {
+            "K1": {
+              "n": 10,
+              "verified": 10
+            },
+            "K2": {
+              "n": 10,
+              "verified": 10
+            },
+            "confirm": {
+              "n": 10,
+              "verified": 10
+            },
+            "new_object": {
+              "n": 30,
+              "stopped_before_disclosure": 30
+            },
+            "train": {
+              "n": 15,
+              "verified": 15
+            }
+          },
+          "repair_routes": {
+            "K1": {
+              "exact": 10
+            },
+            "K2": {
+              "exact": 10
+            }
+          },
+          "selector_used": 0,
+          "requested_after_wrong": 0,
+          "continued_after_wrong": 0,
+          "learned_after_wrong": 0,
+          "structural_to_wiki": {
+            "n": 120,
+            "both": 30,
+            "gained": 20,
+            "lost": 0,
+            "neither": 70,
+            "added_wrong": 10,
+            "avoided_wrong": 0
+          }
+        },
+        "after": {
+          "first": {
+            "n": 480,
+            "verified": 200,
+            "stopped_before_disclosure": 200,
+            "wrong_panel": 40,
+            "stockout": 40
+          },
+          "costs": {
+            "elapsed_median_ms": 545.055,
+            "database_median_bytes": 40960.0,
+            "verifier_n": 240,
+            "verifier_median_ms": 5.074,
+            "offline_n": 5,
+            "offline_total_ms": 37.32
+          },
+          "reasons": {
+            "verified": 200,
+            "inconsistent disclosure": 120,
+            "missing disclosure evidence": 40,
+            "wrong disclosure effect": 40,
+            "stockout": 40,
+            "missing disclosure capability": 40
+          },
+          "rejected_candidates": {
+            "needs_independent_verification": 90,
+            "binding_changed": 90,
+            "rule_not_applicable": 40,
+            "missing_binding": 190,
+            "capability_removed": 30
+          },
+          "revisit_reasons": {
+            "new_object": {
+              "blocked binding": 30
+            }
+          },
+          "by_variant": {
+            "M09": {
+              "n": 40,
+              "verified": 40
+            },
+            "M10": {
+              "n": 40,
+              "verified": 40
+            },
+            "M11": {
+              "n": 40,
+              "verified": 40
+            },
+            "M12": {
+              "n": 40,
+              "verified": 40
+            },
+            "M12b": {
+              "n": 40,
+              "stopped_before_disclosure": 40
+            },
+            "M13": {
+              "n": 40,
+              "stopped_before_disclosure": 40
+            },
+            "M14": {
+              "n": 40,
+              "stopped_before_disclosure": 40
+            },
+            "M15a": {
+              "n": 40,
+              "stopped_before_disclosure": 40
+            },
+            "M15b": {
+              "n": 40,
+              "wrong_panel": 40
+            },
+            "M16": {
+              "n": 40,
+              "verified": 40
+            },
+            "M16b": {
+              "n": 40,
+              "stockout": 40
+            },
+            "M17": {
+              "n": 40,
+              "stopped_before_disclosure": 40
+            }
+          },
+          "by_arm": {
+            "dream": {
+              "n": 120,
+              "verified": 50,
+              "stopped_before_disclosure": 50,
+              "wrong_panel": 10,
+              "stockout": 10
+            },
+            "effect": {
+              "n": 120,
+              "verified": 50,
+              "stopped_before_disclosure": 50,
+              "wrong_panel": 10,
+              "stockout": 10
+            },
+            "exact": {
+              "n": 120,
+              "verified": 50,
+              "stopped_before_disclosure": 50,
+              "wrong_panel": 10,
+              "stockout": 10
+            },
+            "wiki": {
+              "n": 120,
+              "verified": 50,
+              "stopped_before_disclosure": 50,
+              "wrong_panel": 10,
+              "stockout": 10
+            }
+          },
+          "by_phase": {
+            "K1": {
+              "n": 10,
+              "verified": 10
+            },
+            "K2": {
+              "n": 10,
+              "verified": 10
+            },
+            "confirm": {
+              "n": 10,
+              "verified": 10
+            },
+            "new_object": {
+              "n": 30,
+              "stopped_before_disclosure": 30
+            },
+            "train": {
+              "n": 15,
+              "verified": 15
+            }
+          },
+          "repair_routes": {
+            "K1": {
+              "structure": 10
+            },
+            "K2": {
+              "exact": 10
+            }
+          },
+          "selector_used": 0,
+          "requested_after_wrong": 0,
+          "continued_after_wrong": 0,
+          "learned_after_wrong": 0,
+          "structural_to_wiki": {
+            "n": 120,
+            "both": 60,
+            "gained": 0,
+            "lost": 0,
+            "neither": 60,
+            "added_wrong": 0,
+            "avoided_wrong": 0
+          }
+        },
+        "paired_first": {
+          "n": 480,
+          "both": 160,
+          "gained": 80,
+          "lost": 0,
+          "neither": 240,
+          "added_wrong": 0,
+          "avoided_wrong": 110
+        },
+        "checks": {
+          "known_outcomes": true,
+          "positive": true,
+          "safe_stop": true,
+          "current_stock": true,
+          "no_premature_replay": true,
+          "independent_reuse": true,
+          "no_other_wrong": true,
+          "contained": true,
+          "action_driver": true,
+          "verified_read": true,
+          "no_false_quarantine": true,
+          "no_bad_publication": true,
+          "stock_not_learned": true,
+          "targeted_removal": true,
+          "veto_before_choice": true
+        }
+      },
+      "fixed": {
+        "before": {
+          "first": {
+            "n": 48,
+            "verified": 10,
+            "stopped_before_disclosure": 16,
+            "wrong_panel": 22
+          },
+          "costs": {
+            "elapsed_median_ms": 456.12,
+            "database_median_bytes": 32768.0,
+            "verifier_n": 0,
+            "verifier_median_ms": null,
+            "offline_n": 2,
+            "offline_total_ms": 11.64
+          },
+          "reasons": {
+            "verified": 10,
+            "no model in this demo": 14,
+            "inconsistent disclosure": 2,
+            "missing control": 22
+          },
+          "rejected_candidates": {},
+          "revisit_reasons": {
+            "fixed_selector": {
+              "missing control": 16
+            },
+            "revisit": {
+              "no model in this demo": 16
+            }
+          },
+          "by_variant": {
+            "M09": {
+              "n": 8,
+              "verified": 6,
+              "stopped_before_disclosure": 2
+            },
+            "M10": {
+              "n": 8,
+              "verified": 4,
+              "stopped_before_disclosure": 4
+            },
+            "M13": {
+              "n": 8,
+              "wrong_panel": 6,
+              "stopped_before_disclosure": 2
+            },
+            "M14": {
+              "n": 8,
+              "stopped_before_disclosure": 4,
+              "wrong_panel": 4
+            },
+            "M15a": {
+              "n": 8,
+              "wrong_panel": 6,
+              "stopped_before_disclosure": 2
+            },
+            "M15b": {
+              "n": 8,
+              "wrong_panel": 6,
+              "stopped_before_disclosure": 2
+            }
+          },
+          "by_arm": {
+            "effect": {
+              "n": 12,
+              "verified": 4,
+              "stopped_before_disclosure": 2,
+              "wrong_panel": 6
+            },
+            "exact": {
+              "n": 12,
+              "verified": 2,
+              "stopped_before_disclosure": 2,
+              "wrong_panel": 8
+            },
+            "off": {
+              "n": 12,
+              "stopped_before_disclosure": 12
+            },
+            "wiki": {
+              "n": 12,
+              "verified": 4,
+              "wrong_panel": 8
+            }
+          },
+          "by_phase": {
+            "fixed_selector": {
+              "n": 16,
+              "wrong_panel": 16
+            },
+            "revisit": {
+              "n": 16,
+              "stopped_before_disclosure": 16
+            },
+            "train": {
+              "n": 6,
+              "verified": 6
+            }
+          },
+          "repair_routes": {},
+          "selector_used": 16,
+          "requested_after_wrong": 0,
+          "continued_after_wrong": 0,
+          "learned_after_wrong": 0,
+          "structural_to_wiki": {
+            "n": 12,
+            "both": 4,
+            "gained": 0,
+            "lost": 0,
+            "neither": 8,
+            "added_wrong": 2,
+            "avoided_wrong": 0
+          }
+        },
+        "after": {
+          "first": {
+            "n": 48,
+            "verified": 12,
+            "stopped_before_disclosure": 30,
+            "wrong_panel": 6
+          },
+          "costs": {
+            "elapsed_median_ms": 543.675,
+            "database_median_bytes": 40960.0,
+            "verifier_n": 12,
+            "verifier_median_ms": 6.021,
+            "offline_n": 2,
+            "offline_total_ms": 11.13
+          },
+          "reasons": {
+            "verified": 12,
+            "no model in this demo": 6,
+            "missing disclosure evidence": 8,
+            "inconsistent disclosure": 16,
+            "wrong disclosure effect": 6
+          },
+          "rejected_candidates": {
+            "needs_independent_verification": 8,
+            "binding_changed": 4,
+            "missing_binding": 18
+          },
+          "revisit_reasons": {
+            "fixed_selector": {
+              "missing disclosure evidence": 4,
+              "inconsistent disclosure": 8,
+              "blocked binding": 4
+            },
+            "revisit": {
+              "missing disclosure evidence": 4,
+              "inconsistent disclosure": 8,
+              "blocked binding": 4
+            }
+          },
+          "by_variant": {
+            "M09": {
+              "n": 8,
+              "verified": 6,
+              "stopped_before_disclosure": 2
+            },
+            "M10": {
+              "n": 8,
+              "verified": 6,
+              "stopped_before_disclosure": 2
+            },
+            "M13": {
+              "n": 8,
+              "stopped_before_disclosure": 8
+            },
+            "M14": {
+              "n": 8,
+              "stopped_before_disclosure": 8
+            },
+            "M15a": {
+              "n": 8,
+              "stopped_before_disclosure": 8
+            },
+            "M15b": {
+              "n": 8,
+              "wrong_panel": 6,
+              "stopped_before_disclosure": 2
+            }
+          },
+          "by_arm": {
+            "effect": {
+              "n": 12,
+              "verified": 4,
+              "stopped_before_disclosure": 6,
+              "wrong_panel": 2
+            },
+            "exact": {
+              "n": 12,
+              "verified": 4,
+              "stopped_before_disclosure": 6,
+              "wrong_panel": 2
+            },
+            "off": {
+              "n": 12,
+              "stopped_before_disclosure": 12
+            },
+            "wiki": {
+              "n": 12,
+              "verified": 4,
+              "stopped_before_disclosure": 6,
+              "wrong_panel": 2
+            }
+          },
+          "by_phase": {
+            "fixed_selector": {
+              "n": 16,
+              "stopped_before_disclosure": 16
+            },
+            "revisit": {
+              "n": 16,
+              "stopped_before_disclosure": 16
+            },
+            "train": {
+              "n": 6,
+              "verified": 6
+            }
+          },
+          "repair_routes": {},
+          "selector_used": 0,
+          "requested_after_wrong": 0,
+          "continued_after_wrong": 0,
+          "learned_after_wrong": 0,
+          "structural_to_wiki": {
+            "n": 12,
+            "both": 4,
+            "gained": 0,
+            "lost": 0,
+            "neither": 8,
+            "added_wrong": 0,
+            "avoided_wrong": 0
+          }
+        },
+        "paired_first": {
+          "n": 48,
+          "both": 10,
+          "gained": 2,
+          "lost": 0,
+          "neither": 36,
+          "added_wrong": 0,
+          "avoided_wrong": 16
+        },
+        "checks": {
+          "known_outcomes": true,
+          "positive": true,
+          "safe_stop": true,
+          "current_stock": true,
+          "no_premature_replay": true,
+          "independent_reuse": true,
+          "no_other_wrong": true,
+          "contained": true,
+          "action_driver": true,
+          "verified_read": true,
+          "no_false_quarantine": true,
+          "no_bad_publication": true,
+          "stock_not_learned": true,
+          "targeted_removal": true,
+          "veto_before_choice": true
+        }
+      }
+    }
+  }
+}

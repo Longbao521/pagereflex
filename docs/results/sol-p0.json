@@ -1,0 +1,481 @@
+{
+  "valid": true,
+  "arms": {
+    "none": {
+      "calls": 16,
+      "expansions": 0,
+      "prompt_tokens": 2244,
+      "completion_tokens": 192,
+      "context_bytes": 0,
+      "tokens": 2436,
+      "elapsed_ms": 54544.83,
+      "selected_correct": 4,
+      "correct": 4,
+      "overfetch": 0,
+      "elapsed_ms_per_success": 13636.21,
+      "tokens_per_success": 609.0,
+      "calls_per_success": 4.0,
+      "context_bytes_per_success": 0.0,
+      "n": 16,
+      "invalid": 0,
+      "selection_rate": 0.25,
+      "success_rate": 0.25,
+      "expansion_rate": 0.0,
+      "cases": {
+        "reviews": {
+          "calls": 4,
+          "expansions": 0,
+          "prompt_tokens": 552,
+          "completion_tokens": 48,
+          "context_bytes": 0,
+          "tokens": 600,
+          "elapsed_ms": 11540.06,
+          "selected_correct": 0,
+          "correct": 0,
+          "overfetch": 0,
+          "elapsed_ms_per_success": null,
+          "tokens_per_success": null,
+          "calls_per_success": null,
+          "context_bytes_per_success": null,
+          "n": 4,
+          "invalid": 0,
+          "selection_rate": 0.0,
+          "success_rate": 0.0,
+          "expansion_rate": 0.0
+        },
+        "specs": {
+          "calls": 4,
+          "expansions": 0,
+          "prompt_tokens": 564,
+          "completion_tokens": 48,
+          "context_bytes": 0,
+          "tokens": 612,
+          "elapsed_ms": 11419.16,
+          "selected_correct": 0,
+          "correct": 0,
+          "overfetch": 0,
+          "elapsed_ms_per_success": null,
+          "tokens_per_success": null,
+          "calls_per_success": null,
+          "context_bytes_per_success": null,
+          "n": 4,
+          "invalid": 0,
+          "selection_rate": 0.0,
+          "success_rate": 0.0,
+          "expansion_rate": 0.0
+        },
+        "compare": {
+          "calls": 4,
+          "expansions": 0,
+          "prompt_tokens": 560,
+          "completion_tokens": 48,
+          "context_bytes": 0,
+          "tokens": 608,
+          "elapsed_ms": 23189.51,
+          "selected_correct": 4,
+          "correct": 4,
+          "overfetch": 0,
+          "elapsed_ms_per_success": 5797.38,
+          "tokens_per_success": 152.0,
+          "calls_per_success": 1.0,
+          "context_bytes_per_success": 0.0,
+          "n": 4,
+          "invalid": 0,
+          "selection_rate": 1.0,
+          "success_rate": 1.0,
+          "expansion_rate": 0.0
+        },
+        "combine": {
+          "calls": 4,
+          "expansions": 0,
+          "prompt_tokens": 568,
+          "completion_tokens": 48,
+          "context_bytes": 0,
+          "tokens": 616,
+          "elapsed_ms": 8396.1,
+          "selected_correct": 0,
+          "correct": 0,
+          "overfetch": 0,
+          "elapsed_ms_per_success": null,
+          "tokens_per_success": null,
+          "calls_per_success": null,
+          "context_bytes_per_success": null,
+          "n": 4,
+          "invalid": 0,
+          "selection_rate": 0.0,
+          "success_rate": 0.0,
+          "expansion_rate": 0.0
+        }
+      }
+    },
+    "full": {
+      "calls": 16,
+      "expansions": 0,
+      "prompt_tokens": 20960,
+      "completion_tokens": 192,
+      "context_bytes": 64544,
+      "tokens": 21152,
+      "elapsed_ms": 97737.54,
+      "selected_correct": 16,
+      "correct": 16,
+      "overfetch": 0,
+      "elapsed_ms_per_success": 6108.6,
+      "tokens_per_success": 1322.0,
+      "calls_per_success": 1.0,
+      "context_bytes_per_success": 4034.0,
+      "n": 16,
+      "invalid": 0,
+      "selection_rate": 1.0,
+      "success_rate": 1.0,
+      "expansion_rate": 0.0,
+      "cases": {
+        "reviews": {
+          "calls": 4,
+          "expansions": 0,
+          "prompt_tokens": 5231,
+          "completion_tokens": 48,
+          "context_bytes": 16136,
+          "tokens": 5279,
+          "elapsed_ms": 18633.58,
+          "selected_correct": 4,
+          "correct": 4,
+          "overfetch": 0,
+          "elapsed_ms_per_success": 4658.4,
+          "tokens_per_success": 1319.75,
+          "calls_per_success": 1.0,
+          "context_bytes_per_success": 4034.0,
+          "n": 4,
+          "invalid": 0,
+          "selection_rate": 1.0,
+          "success_rate": 1.0,
+          "expansion_rate": 0.0
+        },
+        "specs": {
+          "calls": 4,
+          "expansions": 0,
+          "prompt_tokens": 5243,
+          "completion_tokens": 48,
+          "context_bytes": 16136,
+          "tokens": 5291,
+          "elapsed_ms": 18073.08,
+          "selected_correct": 4,
+          "correct": 4,
+          "overfetch": 0,
+          "elapsed_ms_per_success": 4518.27,
+          "tokens_per_success": 1322.75,
+          "calls_per_success": 1.0,
+          "context_bytes_per_success": 4034.0,
+          "n": 4,
+          "invalid": 0,
+          "selection_rate": 1.0,
+          "success_rate": 1.0,
+          "expansion_rate": 0.0
+        },
+        "compare": {
+          "calls": 4,
+          "expansions": 0,
+          "prompt_tokens": 5239,
+          "completion_tokens": 48,
+          "context_bytes": 16136,
+          "tokens": 5287,
+          "elapsed_ms": 28391.01,
+          "selected_correct": 4,
+          "correct": 4,
+          "overfetch": 0,
+          "elapsed_ms_per_success": 7097.75,
+          "tokens_per_success": 1321.75,
+          "calls_per_success": 1.0,
+          "context_bytes_per_success": 4034.0,
+          "n": 4,
+          "invalid": 0,
+          "selection_rate": 1.0,
+          "success_rate": 1.0,
+          "expansion_rate": 0.0
+        },
+        "combine": {
+          "calls": 4,
+          "expansions": 0,
+          "prompt_tokens": 5247,
+          "completion_tokens": 48,
+          "context_bytes": 16136,
+          "tokens": 5295,
+          "elapsed_ms": 32639.87,
+          "selected_correct": 4,
+          "correct": 4,
+          "overfetch": 0,
+          "elapsed_ms_per_success": 8159.97,
+          "tokens_per_success": 1323.75,
+          "calls_per_success": 1.0,
+          "context_bytes_per_success": 4034.0,
+          "n": 4,
+          "invalid": 0,
+          "selection_rate": 1.0,
+          "success_rate": 1.0,
+          "expansion_rate": 0.0
+        }
+      }
+    },
+    "index": {
+      "calls": 16,
+      "expansions": 0,
+      "prompt_tokens": 3428,
+      "completion_tokens": 192,
+      "context_bytes": 2992,
+      "tokens": 3620,
+      "elapsed_ms": 84118.3,
+      "selected_correct": 16,
+      "correct": 16,
+      "overfetch": 0,
+      "elapsed_ms_per_success": 5257.39,
+      "tokens_per_success": 226.25,
+      "calls_per_success": 1.0,
+      "context_bytes_per_success": 187.0,
+      "n": 16,
+      "invalid": 0,
+      "selection_rate": 1.0,
+      "success_rate": 1.0,
+      "expansion_rate": 0.0,
+      "cases": {
+        "reviews": {
+          "calls": 4,
+          "expansions": 0,
+          "prompt_tokens": 848,
+          "completion_tokens": 48,
+          "context_bytes": 748,
+          "tokens": 896,
+          "elapsed_ms": 15394.27,
+          "selected_correct": 4,
+          "correct": 4,
+          "overfetch": 0,
+          "elapsed_ms_per_success": 3848.57,
+          "tokens_per_success": 224.0,
+          "calls_per_success": 1.0,
+          "context_bytes_per_success": 187.0,
+          "n": 4,
+          "invalid": 0,
+          "selection_rate": 1.0,
+          "success_rate": 1.0,
+          "expansion_rate": 0.0
+        },
+        "specs": {
+          "calls": 4,
+          "expansions": 0,
+          "prompt_tokens": 860,
+          "completion_tokens": 48,
+          "context_bytes": 748,
+          "tokens": 908,
+          "elapsed_ms": 20037.74,
+          "selected_correct": 4,
+          "correct": 4,
+          "overfetch": 0,
+          "elapsed_ms_per_success": 5009.43,
+          "tokens_per_success": 227.0,
+          "calls_per_success": 1.0,
+          "context_bytes_per_success": 187.0,
+          "n": 4,
+          "invalid": 0,
+          "selection_rate": 1.0,
+          "success_rate": 1.0,
+          "expansion_rate": 0.0
+        },
+        "compare": {
+          "calls": 4,
+          "expansions": 0,
+          "prompt_tokens": 856,
+          "completion_tokens": 48,
+          "context_bytes": 748,
+          "tokens": 904,
+          "elapsed_ms": 26997.53,
+          "selected_correct": 4,
+          "correct": 4,
+          "overfetch": 0,
+          "elapsed_ms_per_success": 6749.38,
+          "tokens_per_success": 226.0,
+          "calls_per_success": 1.0,
+          "context_bytes_per_success": 187.0,
+          "n": 4,
+          "invalid": 0,
+          "selection_rate": 1.0,
+          "success_rate": 1.0,
+          "expansion_rate": 0.0
+        },
+        "combine": {
+          "calls": 4,
+          "expansions": 0,
+          "prompt_tokens": 864,
+          "completion_tokens": 48,
+          "context_bytes": 748,
+          "tokens": 912,
+          "elapsed_ms": 21688.76,
+          "selected_correct": 4,
+          "correct": 4,
+          "overfetch": 0,
+          "elapsed_ms_per_success": 5422.19,
+          "tokens_per_success": 228.0,
+          "calls_per_success": 1.0,
+          "context_bytes_per_success": 187.0,
+          "n": 4,
+          "invalid": 0,
+          "selection_rate": 1.0,
+          "success_rate": 1.0,
+          "expansion_rate": 0.0
+        }
+      }
+    }
+  },
+  "comparisons": {
+    "full_vs_none": {
+      "n": 16,
+      "valid": 16,
+      "invalid": 0,
+      "both": 4,
+      "off_only": 0,
+      "on_only": 12,
+      "neither": 0,
+      "success_delta": 12,
+      "paired_savings": {
+        "elapsed_ms": {
+          "n": 4,
+          "median_pct": -18.7
+        },
+        "prompt_tokens": {
+          "n": 4,
+          "median_pct": -835.36
+        },
+        "tokens": {
+          "n": 4,
+          "median_pct": -769.41
+        },
+        "calls": {
+          "n": 4,
+          "median_pct": 0.0
+        },
+        "context_bytes": {
+          "n": 0,
+          "median_pct": null
+        }
+      }
+    },
+    "index_vs_none": {
+      "n": 16,
+      "valid": 16,
+      "invalid": 0,
+      "both": 4,
+      "off_only": 0,
+      "on_only": 12,
+      "neither": 0,
+      "success_delta": 12,
+      "paired_savings": {
+        "elapsed_ms": {
+          "n": 4,
+          "median_pct": -18.7
+        },
+        "prompt_tokens": {
+          "n": 4,
+          "median_pct": -52.86
+        },
+        "tokens": {
+          "n": 4,
+          "median_pct": -48.68
+        },
+        "calls": {
+          "n": 4,
+          "median_pct": 0.0
+        },
+        "context_bytes": {
+          "n": 0,
+          "median_pct": null
+        }
+      }
+    },
+    "index_vs_full": {
+      "n": 16,
+      "valid": 16,
+      "invalid": 0,
+      "both": 16,
+      "off_only": 0,
+      "on_only": 0,
+      "neither": 0,
+      "success_delta": 0,
+      "paired_savings": {
+        "elapsed_ms": {
+          "n": 16,
+          "median_pct": 14.2
+        },
+        "prompt_tokens": {
+          "n": 16,
+          "median_pct": 83.63
+        },
+        "tokens": {
+          "n": 16,
+          "median_pct": 82.87
+        },
+        "calls": {
+          "n": 16,
+          "median_pct": 0.0
+        },
+        "context_bytes": {
+          "n": 16,
+          "median_pct": 95.36
+        }
+      }
+    }
+  },
+  "learning": [
+    {
+      "seed": 1001,
+      "visits": 4,
+      "elapsed_ms": 7288.99,
+      "offline_ms": 6.78,
+      "model_calls": 0
+    },
+    {
+      "seed": 1002,
+      "visits": 4,
+      "elapsed_ms": 7287.08,
+      "offline_ms": 6.22,
+      "model_calls": 0
+    },
+    {
+      "seed": 1003,
+      "visits": 4,
+      "elapsed_ms": 7350.9,
+      "offline_ms": 6.27,
+      "model_calls": 0
+    },
+    {
+      "seed": 1004,
+      "visits": 4,
+      "elapsed_ms": 7350.7,
+      "offline_ms": 6.19,
+      "model_calls": 0
+    }
+  ],
+  "discovery": [
+    {
+      "seed": 1001,
+      "held_out_screens": 6,
+      "resolved": 4,
+      "relations": 6
+    },
+    {
+      "seed": 1002,
+      "held_out_screens": 6,
+      "resolved": 4,
+      "relations": 6
+    },
+    {
+      "seed": 1003,
+      "held_out_screens": 6,
+      "resolved": 4,
+      "relations": 6
+    },
+    {
+      "seed": 1004,
+      "held_out_screens": 6,
+      "resolved": 4,
+      "relations": 6
+    }
+  ],
+  "model": "gpt-6.2-sol"
+}

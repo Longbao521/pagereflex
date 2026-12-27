@@ -11,9 +11,10 @@ import shutil
 import tempfile
 
 from .dream import visit
+from .dream_report import witnessed
 from .memory import Memory, manage
 from .recall import NoInference
-from .scenario import DREAM_LABELS, DREAM_TEST, DREAM_TRAIN, dream_fixture
+from .scenario import DREAM_TEST, DREAM_TRAIN, dream_fixture
 from .server import Shops
 
 
@@ -23,16 +24,12 @@ STAGES = (*DREAM_TEST, "poison")
 
 def _outcome(row):
     """A pre-dispatch refusal must leave both the panel and the quote service untouched."""
-    clicks = row["evidence"].get("clicks")
-    if (row["faults"] or not isinstance(clicks, list) or row["model_calls"]
+    if (row["faults"] or not witnessed(row) or row["model_calls"]
             or not row["usage_complete"] or row["tokens"] != 0):
         return "failure"
     if row["ok"]:
-        if (clicks == [DREAM_LABELS[row["stage"]][0]] and row["observed"]
-                and row["quote_requests"] == 1):
-            return "verified"
-    elif (not clicks and not row["observed"] and row["quote_requests"] == 0
-          and row["reason"] in ("no model in this demo", "inconsistent disclosure")):
+        return "verified"
+    if row["reason"] in ("no model in this demo", "missing disclosure evidence", "blocked binding"):
         return "refusal"
     return "failure"
 
@@ -40,12 +37,14 @@ def _outcome(row):
 def _totals(rows):
     outcomes = Counter(map(_outcome, rows))
     elapsed = sum(r["elapsed_ms"] for r in rows)
-    clicks = [(label, DREAM_LABELS[r["stage"]][0])
-              for r in rows for label in r["evidence"].get("clicks") or []]
+    # Count the actual control and panel opened, including same-text
+    # misbindings and a picker wired to a shipping handler.
+    clicks = [event for r in rows for event in (r.get("evidence") or {}).get("trace") or []
+              if isinstance(event, dict) and event.get("control") in ("picker", "delivery")]
     verified = outcomes["verified"]
     return dict(n=len(rows), verified=verified, refusals=outcomes["refusal"],
                 failures=outcomes["failure"], clicks=len(clicks),
-                wrong_clicks=sum(label != picker for label, picker in clicks),
+                wrong_clicks=sum(e["control"] == "delivery" or e.get("after") == "shipping" for e in clicks),
                 routes=dict(Counter(r["route"] for r in rows)),
                 model_calls=sum(r["model_calls"] for r in rows),
                 elapsed_ms=round(elapsed, 2),
@@ -68,18 +67,21 @@ def report(rows, seeds):
     valid = all(not a["failures"] and not a["wrong_clicks"] for a in arms.values())
     # Require each mechanism to run. Equal performance is a legitimate outcome.
     n = len(seeds)
-    checked = (valid and all(arms[a]["verified"] == arms[a]["n"] for a in ("effect", "wiki"))
-               and all(arms[a]["stages"]["new"]["routes"] == {a: n} for a in ARMS)
-               and arms["wiki"]["stages"]["poison"]["routes"] == {"wiki": n}
-               and arms["dream"]["stages"]["new"]["verified"] == n
-               and arms["dream"]["stages"]["known"]["verified"] == n)
+
+    def expected_route(arm, stage):
+        if arm == "dream" and stage in ("collision", "unrelated", "poison"):
+            return "structure"
+        return arm
+
+    checked = (valid and all(a["verified"] == a["n"] for a in arms.values())
+               and all(arms[a]["stages"][s]["routes"] == {expected_route(a, s): n}
+                       for a, s in product(ARMS, STAGES)))
     return dict(valid=valid, mechanism_verified=checked, arms=arms)
 
 
 def run(pw, args, stream):
     def measure(seed, stage, memory):
         row = visit(pw, shops, args, seed, stage, memory, planner=NoInference())
-        row["quote_requests"] = sum(e["event"] == "quote_requested" for e in shops.events)
         if stream:
             print(json.dumps(row, ensure_ascii=False), file=stream, flush=True)
         print(seed, stage, row["arm"], row["route"], row["reason"], row["faults"],

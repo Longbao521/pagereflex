@@ -55,14 +55,33 @@ class Walk:
         self.steps: list[Action] = []
         self.hits = self.decisions = 0
         self.drift: int | None = None
+        self.failure: str | None = None
 
     def _invalidate(self):
         self.drift = len(self.steps)
         self.store.pop(self.scope, None)
 
+    def reject(self, reason: str, *, confirmed: int | None = None):
+        """End this walk. A candidate without a dispatch receipt is not a hit."""
+        if confirmed is not None and len(self.steps) > confirmed:
+            del self.steps[confirmed:]
+            self.hits = min(self.hits, confirmed)
+        if self.prior and self.drift is None:
+            self._invalidate()
+        self.failure = reason
+
     def choose(self, nodes: list[Node], allowed: tuple[Action, ...],
                decide: Callable[[], Action]) -> Node:
         """Try the next learned action before asking the host to plan this step."""
+        if self.failure:
+            raise Stop(self.failure)
+        try:
+            return self._choose(nodes, allowed, decide)
+        except Stop as exc:
+            self.reject(str(exc))
+            raise
+
+    def _choose(self, nodes, allowed, decide):
         index = len(self.steps)
         if self.prior and self.drift is None:
             if index < len(self.prior) and self.prior[index] in allowed:
@@ -86,6 +105,8 @@ class Walk:
 
     def verified(self) -> dict:
         """Called only after the host has checked current on-page evidence."""
+        if self.failure:
+            raise Stop(self.failure)
         if self.prior and self.drift is None and len(self.steps) != len(self.prior):
             self._invalidate()
         if not self.steps:

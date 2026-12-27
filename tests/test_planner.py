@@ -1,12 +1,14 @@
 """Exercise real HTTP serialization and accounting against a loopback test double."""
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from io import BytesIO
 import json
 import os
 from threading import Thread
 import unittest
 from unittest.mock import patch
 
-from benchmarks.shops.planner import Planner
+from benchmarks.shops.planner import OPENAI_ENDPOINT, OPENAI_MODEL, Planner, _openai_key
+from benchmarks.shops.source_agent import Context, SourcePlanner
 
 
 class PlannerTests(unittest.TestCase):
@@ -117,3 +119,50 @@ class PlannerTests(unittest.TestCase):
                 self.planner.choose("选择", options)
         self.assertEqual(self.planner.calls, 0)
         self.assertEqual(self.received, [])
+
+
+class OpenAIPlannerTests(unittest.TestCase):
+    def setUp(self):
+        _openai_key.cache_clear()
+        self.addCleanup(_openai_key.cache_clear)
+
+    def test_requires_key_only_for_the_official_endpoint(self):
+        with patch.dict(os.environ, {}, clear=True), self.assertRaisesRegex(ValueError, "OPENAI_API_KEY"):
+            Planner(OPENAI_ENDPOINT, OPENAI_MODEL)
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-credential"}):
+            with self.assertRaises(ValueError):
+                Planner("https://example.net/v1/chat/completions", OPENAI_MODEL)
+            self.assertIn("OPENAI_API_KEY", os.environ)
+
+    def test_openai_formats_and_meters_button_and_source_choices(self):
+        def response(selection):
+            return BytesIO(json.dumps({
+                "choices": [{"message": {"content": json.dumps({"choice": selection})},
+                             "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 29, "completion_tokens": 16, "total_tokens": 45},
+            }).encode())
+
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-credential"}):
+            picker = Planner(OPENAI_ENDPOINT, OPENAI_MODEL)
+            self.assertNotIn("OPENAI_API_KEY", os.environ)
+            source = SourcePlanner(OPENAI_ENDPOINT, OPENAI_MODEL)
+
+        for planner, choices, result, decide in (
+            (picker, ["打开", "返回"], "返回", lambda: picker.choose("选择", ["打开", "返回"])),
+            (source, list("ABCD"), "B", lambda: source.plan("选店", Context(), None)),
+        ):
+            with patch.object(planner._client, "open", return_value=response(result)) as send:
+                self.assertEqual(decide(), 1 if planner is picker else ["b"])
+            request = send.call_args.args[0]
+            self.assertEqual(request.full_url, OPENAI_ENDPOINT)
+            self.assertEqual(request.get_header("Authorization"), "Bearer test-credential")
+            payload = json.loads(request.data)
+            self.assertEqual(payload["model"], OPENAI_MODEL)
+            self.assertEqual(payload["reasoning_effort"], "low")
+            self.assertEqual(payload["max_completion_tokens"], 512)
+            self.assertFalse(payload["store"])
+            self.assertFalse({"temperature", "max_tokens", "grammar"} & payload.keys())
+            schema = payload["response_format"]["json_schema"]
+            self.assertTrue(schema["strict"])
+            self.assertEqual(schema["schema"]["properties"]["choice"]["enum"], choices)
+            self.assertEqual((planner.calls, planner.tokens), (1, 45))

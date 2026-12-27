@@ -10,7 +10,7 @@ use crate::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 /// The trusted host supplies ephemeral visible nodes and an independent verdict.
 /// No input field can provide a predicted page role, relation or executable path.
@@ -96,24 +96,65 @@ impl Store {
             ..Default::default()
         };
         let history = &mut book.history;
-        history.append(evidence, None, None);
+        history.append(evidence, None, None, vec![]);
         let run = history.runs.last_mut().ok_or(DB_ERROR)?;
         run.subject = Some(key);
         let note = run.observation_note();
         let observed = run.roles();
-        // A confirmed change withdraws old hints immediately, before the next offline batch.
-        if verified
-            && history.edition.as_ref().is_some_and(|e| {
-                e.pages
+        // Loss of a role, or expiry of its last independent support,
+        // withdraws that role only. Never publish a new role during a visit.
+        if let Some(edition) = history.edition.as_mut() {
+            edition.pages.retain(|p| {
+                let still_present = !verified || observed.iter().any(|role| label(*role) == p.role);
+                let subjects = history
+                    .runs
                     .iter()
-                    .any(|p| !observed.iter().any(|role| label(*role) == p.role))
-            })
-        {
-            history.withdraw();
+                    .filter(|r| p.sources.contains(&r.id))
+                    .filter_map(|r| r.subject.as_ref())
+                    .collect::<BTreeSet<_>>();
+                still_present && subjects.len() >= 2
+            });
+        }
+        history.prune_edges();
+        // A transition can lose support before either endpoint does. A
+        // rejected observation may also evict the last independent witness.
+        if let Some(edition) = history.edition.as_mut() {
+            let endpoints: Vec<_> = edition
+                .pages
+                .iter()
+                .map(|p| (p.role.clone(), p.sources.clone()))
+                .collect();
+            for page in &mut edition.pages {
+                page.edges.retain(|to| {
+                    let Some((_, sources)) = endpoints.iter().find(|(role, _)| role == to) else {
+                        return false;
+                    };
+                    independent_transition(
+                        history.runs.iter().filter(|run| {
+                            page.sources.contains(&run.id) && sources.contains(&run.id)
+                        }),
+                        &page.role,
+                        to,
+                    )
+                });
+            }
         }
         self.save(&scope, &book, &lease)?;
         Ok(note)
     }
+}
+
+fn independent_transition<'a>(runs: impl Iterator<Item = &'a Run>, from: &str, to: &str) -> bool {
+    let seen = |screen: &Fingerprint, role: &str| screen.roles.iter().any(|r| label(*r) == role);
+    runs.filter(|run| {
+        run.screens()
+            .zip(run.screens().skip(1))
+            .any(|(before, after)| seen(before, from) && !seen(before, to) && seen(after, to))
+    })
+    .filter_map(|r| r.subject.as_ref())
+    .collect::<BTreeSet<_>>()
+    .len()
+        >= 2
 }
 
 impl Run {
@@ -171,60 +212,55 @@ fn outputs(role: &str) -> &'static [&'static str] {
 }
 
 impl History {
-    // Use a contiguous window of independently verified observations of the
-    // same role set. An older edition cannot vote a newly missing section back in.
+    // Each role has its own contiguous evidence window. Losing reviews does
+    // not reset independently observed pricing, but old reviews cannot vote a
+    // missing section back in when it next appears.
     pub(in crate::memory) fn publish_observed(&mut self, nonce: String) -> bool {
-        let mut accepted = self
+        let accepted: Vec<_> = self
             .runs
             .iter()
             .rev()
             .filter(|r| r.evidence.outcome == "verified" && r.subject.is_some())
-            .peekable();
-        let roles = accepted.peek().map(|r| r.roles()).unwrap_or_default();
-        let mut window: Vec<_> = accepted.take_while(|r| r.roles() == roles).collect();
-        window.reverse();
-        let subjects = window
-            .iter()
-            .filter_map(|r| r.subject.as_ref())
-            .collect::<BTreeSet<_>>();
-        if subjects.len() < 2 {
-            return self.install(vec![], false, nonce);
-        }
-        // Edges represent observed screen transitions; same-screen relationships
-        // are displayed separately and never treated as an execution sequence.
-        let mut transitions: BTreeMap<(Role, Role), BTreeSet<_>> = BTreeMap::new();
-        for run in &window {
-            let screens: Vec<_> = run.screens().collect();
-            for pair in screens.windows(2) {
-                for from in &pair[0].roles {
-                    for to in pair[1].roles.difference(&pair[0].roles) {
-                        transitions
-                            .entry((*from, *to))
-                            .or_default()
-                            .insert(&run.subject);
-                    }
-                }
-            }
-        }
+            .map(|r| (r, r.roles()))
+            .collect();
+        let roles = accepted
+            .first()
+            .map(|(_, roles)| roles.clone())
+            .unwrap_or_default();
         let mut pages = vec![];
         for role in roles {
-            let (group, purpose, check) = semantics(role);
-            let edges = transitions
+            let window: Vec<_> = accepted
                 .iter()
-                .filter(|((from, _), ids)| *from == role && ids.len() >= 2)
-                .map(|((_, to), _)| label(*to).to_owned())
+                .take_while(|(_, roles)| roles.contains(&role))
+                .map(|(r, _)| *r)
                 .collect();
+            let subjects: BTreeSet<_> = window.iter().filter_map(|r| r.subject.as_ref()).collect();
+            if subjects.len() < 2 {
+                continue;
+            }
+            let (group, purpose, check) = semantics(role);
+            let mut edges = vec![];
+            for to in accepted.first().into_iter().flat_map(|(_, roles)| roles) {
+                let overlap = window
+                    .iter()
+                    .copied()
+                    .take_while(|r| r.roles().contains(to));
+                if independent_transition(overlap, label(role), label(*to)) {
+                    edges.push(label(*to).to_owned());
+                }
+            }
             pages.push(Page {
+                revision: String::new(),
                 group: group.into(),
                 purpose: purpose.into(),
                 role: label(role).into(),
                 tags: outputs(label(role)).iter().map(|v| v.to_string()).collect(),
                 checks: vec![check.into()],
                 edges,
-                sources: window.iter().map(|r| r.id).collect(),
+                sources: window.iter().rev().map(|r| r.id).collect(),
             });
         }
-        self.install(pages, false, nonce)
+        self.install(pages, false, nonce, true)
     }
 
     pub(super) fn decorate(&self, page: &Page, card: &mut Value) {
@@ -236,12 +272,14 @@ impl History {
                 .screens()
                 .filter(|s| s.roles.iter().any(|r| label(*r) == page.role))
             {
-                together.extend(
-                    s.roles
-                        .iter()
-                        .map(|r| label(*r))
-                        .filter(|name| *name != page.role),
-                );
+                together.extend(s.roles.iter().map(|r| label(*r)).filter(|name| {
+                    *name != page.role
+                        && self.edition.as_ref().is_some_and(|e| {
+                            e.pages
+                                .iter()
+                                .any(|p| p.role == *name && p.sources.contains(&r.id))
+                        })
+                }));
             }
         }
         card["observed"] = json!({"distinct_subjects":subjects.len(),"same_screen":together});
@@ -272,8 +310,10 @@ pub(in crate::memory) fn relations(sites: Vec<Value>) -> Value {
         for b in &sites[i + 1..] {
             for x in a["capabilities"].as_array().into_iter().flatten() {
                 for y in b["capabilities"].as_array().into_iter().flatten() {
-                    let left = json!({"origin":a["origin"],"role":x["role"]});
-                    let right = json!({"origin":b["origin"],"role":y["role"]});
+                    let left =
+                        json!({"origin":a["origin"],"role":x["role"],"pointer":x["pointer"]});
+                    let right =
+                        json!({"origin":b["origin"],"role":y["role"],"pointer":y["pointer"]});
                     let kind = if x["role"] == y["role"] {
                         "alternative"
                     } else {
@@ -305,6 +345,12 @@ pub(in crate::memory) fn relations(sites: Vec<Value>) -> Value {
                 }
             }
         }
+    }
+    // Relationship revisions depend on both current card pointers. A role
+    // which returns under a new pointer cannot restore the prior relationship.
+    for link in &mut links {
+        let revision = format!("{:x}", Sha256::digest(link.to_string()));
+        link["revision"] = json!(&revision[..32]);
     }
     json!({"sites":sites,"relations":links})
 }

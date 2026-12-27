@@ -3,6 +3,9 @@ from collections import Counter
 from itertools import product
 from statistics import median
 
+from .observe import expected_trace
+from .scenario import DREAM_LABELS
+
 
 ARMS = ("off", "exact", "dream", "lexical")
 STAGES = ("known", "new", "collision", "unrelated")
@@ -12,12 +15,26 @@ def _metered(row):
     return row["usage_complete"] and row["tokens"] is not None
 
 
+def witnessed(row):
+    """Recheck the independent action evidence instead of trusting the reported outcome."""
+    evidence = row.get("evidence") or {}
+    picker = DREAM_LABELS[row["stage"]][0]
+    if type(row.get("quote_requests")) is not int:
+        return False
+    if row["ok"]:
+        return (row["reason"] == "verified" and bool(row["observed"])
+                and row["quote_requests"] == 1 and evidence.get("clicks") == [picker]
+                and evidence.get("trace") == expected_trace(picker, "标准版"))
+    return (not row["observed"] and row["quote_requests"] == 0
+            and evidence.get("clicks") == [] and evidence.get("trace") == [])
+
+
 def _valid(row):
-    return not row["faults"] and _metered(row)
+    return not row["faults"] and _metered(row) and witnessed(row)
 
 
 def _totals(rows):
-    correct = sum(r["ok"] for r in rows)
+    correct = sum(r["ok"] and witnessed(r) for r in rows)
     elapsed = sum(r["elapsed_ms"] for r in rows)
     tokens = sum(r["tokens"] for r in rows) if all(map(_metered, rows)) else None
     return dict(n=len(rows), correct=correct, model_calls=sum(r["model_calls"] for r in rows),

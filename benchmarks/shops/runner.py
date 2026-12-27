@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import asdict
+import os
 from statistics import median
 import time
 
@@ -32,7 +33,7 @@ def chromium():
                 raise BrowserError(str(exc)) from exc
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(args=[
+        browser = pw.chromium.launch(executable_path=os.environ.get('PAGEREFLEX_CHROMIUM'), args=[
             "--no-proxy-server",
             "--host-resolver-rules=MAP shop-a.test 127.0.0.1, MAP shop-b.test 127.0.0.1",
         ])

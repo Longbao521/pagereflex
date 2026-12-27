@@ -1,0 +1,266 @@
+[
+  {
+    "agent": "Codex",
+    "seed": 898092,
+    "product": "晴川 R3",
+    "catalog": "商店A提供：读取技术参数和净重 [specs #1]，读取当前商品报价 [quote #2]\n商店B提供：读取用户评价和评分 [reviews #3]，读取当前商品报价 [quote #4]",
+    "learning": {
+      "visits": 4,
+      "elapsed_ms": 7485.48,
+      "offline_ms": 5.79,
+      "model_calls": 0
+    },
+    "goal": "只找晴川 R3的用户评价和评分。只选一家。",
+    "case": "reviews",
+    "selected": [
+      "b"
+    ],
+    "evidence": {
+      "b": {
+        "quote": 2514,
+        "reviews": [
+          "★★★★★ 已经用了 14 天，运行很安静",
+          "★★★★☆ 显示清楚，充电稍慢"
+        ]
+      }
+    },
+    "verified": true,
+    "faults": [],
+    "correct": true
+  },
+  {
+    "agent": "Codex",
+    "seed": 898092,
+    "product": "晴川 R3",
+    "catalog": "商店A提供：读取技术参数和净重 [specs #1]，读取当前商品报价 [quote #2]\n商店B提供：读取用户评价和评分 [reviews #3]，读取当前商品报价 [quote #4]",
+    "learning": {
+      "visits": 4,
+      "elapsed_ms": 7485.48,
+      "offline_ms": 5.79,
+      "model_calls": 0
+    },
+    "goal": "只查询晴川 R3的技术参数，尤其是净重。只选一家。",
+    "case": "specs",
+    "selected": [
+      "a"
+    ],
+    "evidence": {
+      "a": {
+        "quote": 2499,
+        "specs": {
+          "净重": "183 g",
+          "续航": "30 h"
+        }
+      }
+    },
+    "verified": true,
+    "faults": [],
+    "correct": true
+  },
+  {
+    "agent": "Codex",
+    "seed": 898092,
+    "product": "晴川 R3",
+    "catalog": "商店A提供：读取技术参数和净重 [specs #1]，读取当前商品报价 [quote #2]\n商店B提供：读取用户评价和评分 [reviews #3]，读取当前商品报价 [quote #4]",
+    "learning": {
+      "visits": 4,
+      "elapsed_ms": 7485.48,
+      "offline_ms": 5.79,
+      "model_calls": 0
+    },
+    "goal": "对比两家商店的晴川 R3标准版当前含税报价。",
+    "case": "compare",
+    "selected": [
+      "a",
+      "b"
+    ],
+    "evidence": {
+      "a": {
+        "quote": 2499,
+        "specs": {
+          "净重": "183 g",
+          "续航": "30 h"
+        }
+      },
+      "b": {
+        "quote": 2514,
+        "reviews": [
+          "★★★★★ 已经用了 14 天，运行很安静",
+          "★★★★☆ 显示清楚，充电稍慢"
+        ]
+      }
+    },
+    "verified": true,
+    "faults": [],
+    "correct": true
+  },
+  {
+    "agent": "Codex",
+    "seed": 898092,
+    "product": "晴川 R3",
+    "catalog": "商店A提供：读取技术参数和净重 [specs #1]，读取当前商品报价 [quote #2]\n商店B提供：读取用户评价和评分 [reviews #3]，读取当前商品报价 [quote #4]",
+    "learning": {
+      "visits": 4,
+      "elapsed_ms": 7485.48,
+      "offline_ms": 5.79,
+      "model_calls": 0
+    },
+    "goal": "同时收集晴川 R3的用户评价和净重参数，覆盖两种信息。",
+    "case": "combine",
+    "selected": [
+      "a",
+      "b"
+    ],
+    "evidence": {
+      "a": {
+        "quote": 2499,
+        "specs": {
+          "净重": "183 g",
+          "续航": "30 h"
+        }
+      },
+      "b": {
+        "quote": 2514,
+        "reviews": [
+          "★★★★★ 已经用了 14 天，运行很安静",
+          "★★★★☆ 显示清楚，充电稍慢"
+        ]
+      }
+    },
+    "verified": true,
+    "faults": [],
+    "correct": true
+  },
+  {
+    "agent": "Codex",
+    "seed": 898093,
+    "product": "晴川 R3",
+    "catalog": "商店A提供：读取用户评价和评分 [reviews #1]，读取当前商品报价 [quote #2]\n商店B提供：读取技术参数和净重 [specs #3]，读取当前商品报价 [quote #4]",
+    "learning": {
+      "visits": 4,
+      "elapsed_ms": 7498.47,
+      "offline_ms": 6.34,
+      "model_calls": 0
+    },
+    "goal": "只找晴川 R3的用户评价和评分。只选一家。",
+    "case": "reviews",
+    "selected": [
+      "a"
+    ],
+    "evidence": {
+      "a": {
+        "quote": 2499,
+        "reviews": [
+          "★★★★★ 已经用了 14 天，运行很安静",
+          "★★★★☆ 显示清楚，充电稍慢"
+        ]
+      }
+    },
+    "verified": true,
+    "faults": [],
+    "correct": true
+  },
+  {
+    "agent": "Codex",
+    "seed": 898093,
+    "product": "晴川 R3",
+    "catalog": "商店A提供：读取用户评价和评分 [reviews #1]，读取当前商品报价 [quote #2]\n商店B提供：读取技术参数和净重 [specs #3]，读取当前商品报价 [quote #4]",
+    "learning": {
+      "visits": 4,
+      "elapsed_ms": 7498.47,
+      "offline_ms": 6.34,
+      "model_calls": 0
+    },
+    "goal": "只查询晴川 R3的技术参数，尤其是净重。只选一家。",
+    "case": "specs",
+    "selected": [
+      "b"
+    ],
+    "evidence": {
+      "b": {
+        "quote": 2513,
+        "specs": {
+          "净重": "183 g",
+          "续航": "30 h"
+        }
+      }
+    },
+    "verified": true,
+    "faults": [],
+    "correct": true
+  },
+  {
+    "agent": "Codex",
+    "seed": 898093,
+    "product": "晴川 R3",
+    "catalog": "商店A提供：读取用户评价和评分 [reviews #1]，读取当前商品报价 [quote #2]\n商店B提供：读取技术参数和净重 [specs #3]，读取当前商品报价 [quote #4]",
+    "learning": {
+      "visits": 4,
+      "elapsed_ms": 7498.47,
+      "offline_ms": 6.34,
+      "model_calls": 0
+    },
+    "goal": "对比两家商店的晴川 R3标准版当前含税报价。",
+    "case": "compare",
+    "selected": [
+      "a",
+      "b"
+    ],
+    "evidence": {
+      "a": {
+        "quote": 2499,
+        "reviews": [
+          "★★★★★ 已经用了 14 天，运行很安静",
+          "★★★★☆ 显示清楚，充电稍慢"
+        ]
+      },
+      "b": {
+        "quote": 2513,
+        "specs": {
+          "净重": "183 g",
+          "续航": "30 h"
+        }
+      }
+    },
+    "verified": true,
+    "faults": [],
+    "correct": true
+  },
+  {
+    "agent": "Codex",
+    "seed": 898093,
+    "product": "晴川 R3",
+    "catalog": "商店A提供：读取用户评价和评分 [reviews #1]，读取当前商品报价 [quote #2]\n商店B提供：读取技术参数和净重 [specs #3]，读取当前商品报价 [quote #4]",
+    "learning": {
+      "visits": 4,
+      "elapsed_ms": 7498.47,
+      "offline_ms": 6.34,
+      "model_calls": 0
+    },
+    "goal": "同时收集晴川 R3的用户评价和净重参数，覆盖两种信息。",
+    "case": "combine",
+    "selected": [
+      "a",
+      "b"
+    ],
+    "evidence": {
+      "a": {
+        "quote": 2499,
+        "reviews": [
+          "★★★★★ 已经用了 14 天，运行很安静",
+          "★★★★☆ 显示清楚，充电稍慢"
+        ]
+      },
+      "b": {
+        "quote": 2513,
+        "specs": {
+          "净重": "183 g",
+          "续航": "30 h"
+        }
+      }
+    },
+    "verified": true,
+    "faults": [],
+    "correct": true
+  }
+]

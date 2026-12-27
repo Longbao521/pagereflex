@@ -13,9 +13,10 @@ from pagereflex.ax import AXPage, BrowserError
 from pagereflex.paths import Stop
 
 from .agent_browser import AgentBrowser
+from .controls import BoundControls
 from .observe import instrument
 
-# The domain adapter exposes in-stock options only once the group is expanded.
+# Legacy read-only diagnostic, never used for action binding.
 # No script is read from the model, a saved recipe or CLI arguments.
 DETAIL = r"""(() => {
     const visible = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
@@ -127,13 +128,19 @@ def _wait(page, step, model, previous_page=1):
         }})()""")
     elif step == "open_model":
         page.wait_for("document.querySelector('output')?.getClientRects().length")
+    elif step in ("open_options", "choose_capacity"):
+        # Observe an effect before considering the next step. Never infer a
+        # capacity control from the mere absence of the expected options.
+        page.wait_for("""[...document.querySelectorAll(
+            '.panel [role=group], .panel [role=region], .panel button[aria-controls]:not([aria-expanded])'
+        )].some(n => n.getClientRects().length && getComputedStyle(n).visibility === 'visible')""")
     elif step == "select_spec":
         page.wait_for("document.querySelector('output')?.getAttribute('aria-busy') === 'false'")
 
 
 def run(binary, page, driver, model, spec, prior, arm, planner, *, memory=None, verify=None):
     """One operation per message. Drop all refs immediately after dispatch."""
-    job = dict(scope=dict(workspace="shops", identity="guest", origin=page.origin,
+    job = dict(binding_protocol=2, action_driver='cdp', scope=dict(workspace="shops", identity="guest", origin=page.origin,
                           capability="public-quote"),
                model=model, spec=spec, prior=prior, disable_reuse=arm == "off",
                selection=("structure" if arm == "structure" else
@@ -144,13 +151,15 @@ def run(binary, page, driver, model, spec, prior, arm, planner, *, memory=None, 
             raise ValueError("persistent jobs require a verifier and no injected path")
         argv += ["--db", str(memory.path), memory.policy]
         job.update(selection="auto", disable_reuse=False)
+        memory.action_driver = job["action_driver"]
         memory.route = "none"
         memory.index = None
         if memory.policy in ("exact", "dream", "wiki"):
             job["inject"] = memory.query
     child = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              env={}, encoding="utf-8")
-    nodes = {}
+    bound = None
+    negotiated = False
     result_page = 1
     reply = job
     try:
@@ -158,6 +167,12 @@ def run(binary, page, driver, model, spec, prior, arm, planner, *, memory=None, 
             print(json.dumps(reply, ensure_ascii=False), file=child.stdin, flush=True)
             message = json.loads(child.stdout.readline())
             op = message["op"]
+            if op == "bind" and not negotiated:
+                negotiated = message.get("version") == 2
+                reply = negotiated
+                continue
+            if not negotiated and op != "stop":
+                raise Stop("binding protocol 2 required")
             if op == "context" and memory is not None:
                 memory.receive(message["index"])
                 reply = True
@@ -179,38 +194,49 @@ def run(binary, page, driver, model, spec, prior, arm, planner, *, memory=None, 
                 return message["result"]
             if page.js("location.origin") != page.origin:
                 raise Stop("unexpected origin")
-            if op == "controls":
-                if driver:
-                    reply = driver.snapshot()
-                    nodes = {n["ref"]: n for n in reply}
-                else:
-                    nodes = {str(n.ref): n for n in page.snapshot()}
-                    reply = [dict(ref=ref, name=n.name, role=n.role) for ref, n in nodes.items()]
+            if op in ("view", "controls"):
+                # The CLI's @eN references cannot prove DOM identity. Use the
+                # existing same-tab CDP session for *both* observation and act.
+                if bound is None or op == "view":
+                    if bound is not None:
+                        bound.close()
+                    bound = BoundControls(page, model, spec, result_page)
+                reply = bound.controls if op == "controls" else bound.view
+                if reply is None:
+                    raise Stop("missing product details")
             elif op == "act":
-                ref, text = message["ref"], message["text"]
-                if ref not in nodes or (text is not None and text != model):
-                    raise Stop("outdated ref or invalid fill")
-                if driver:
-                    driver.act(ref, text)
-                else:
-                    page.act(nodes[ref], text)
-                nodes.clear()
-                _wait(page, message["step"], model, result_page)
-                if message["step"] == "next_page":
-                    result_page += 1
-                reply = True
+                ref, text, step = message["ref"], message["text"], message["step"]
+                state = "rejected"
+                if bound is not None:
+                    from playwright.sync_api import Error
+                    try:
+                        bound.consume(ref, step, text)
+                    except (Stop, BrowserError, Error) as exc:
+                        if str(exc) == "sent but unverified":
+                            state = "sent_unverified"
+                        elif str(exc) != "stale binding":
+                            state = "unknown"
+                    else:
+                        state = "sent"
+                        try:
+                            _wait(page, step, model, result_page)
+                        except (Stop, BrowserError, Error):
+                            state = "sent_unverified"
+                        if step == "next_page":
+                            result_page += 1
+                    finally:
+                        bound = None
+                reply = {"ref": ref, "step": step, "state": state}
             elif op == "choose":
                 if planner.calls:
                     raise Stop("model budget exhausted")
                 reply = planner.choose(message["goal"], message["choices"])
-            elif op == "view":
-                reply = (driver or page).js(DETAIL)
-                if not reply:
-                    raise Stop("missing product details")
             else:
                 raise Stop("unknown operation")
         raise Stop("operation budget exhausted")
     finally:
+        if bound is not None:
+            bound.close()
         # Closing the input pipe allows a disconnected verifier or planner
         # to leave an interrupted attempt without promoting a new recipe.
         child.stdin.close()

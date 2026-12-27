@@ -1,0 +1,1380 @@
+{
+  "model": "gpt-6.2-sol",
+  "effort": "low",
+  "benchmark_base": "5edab356518c53c914fa48971ebf5c114917c525",
+  "codex": {
+    "tasks": 8,
+    "correct": 8,
+    "visits": 12
+  },
+  "routing": {
+    "inputs": {
+      "routing-r3.jsonl": [
+        1001,
+        1002,
+        1003
+      ],
+      "routing-seed1004.jsonl": [
+        1004
+      ]
+    },
+    "training_time_reference_only": [
+      {
+        "seed": 1001,
+        "visits": 4,
+        "elapsed_ms": 7605.26,
+        "offline_ms": 6.36,
+        "model_calls": 0
+      },
+      {
+        "seed": 1002,
+        "visits": 4,
+        "elapsed_ms": 7574.82,
+        "offline_ms": 6.36,
+        "model_calls": 0
+      },
+      {
+        "seed": 1003,
+        "visits": 4,
+        "elapsed_ms": 7518.72,
+        "offline_ms": 6.3,
+        "model_calls": 0
+      },
+      {
+        "seed": 1004,
+        "visits": 4,
+        "elapsed_ms": 7521.13,
+        "offline_ms": 6.6,
+        "model_calls": 0
+      }
+    ],
+    "arms": {
+      "none": {
+        "calls": 16,
+        "expansions": 0,
+        "prompt_tokens": 2244,
+        "completion_tokens": 192,
+        "context_bytes": 0,
+        "tokens": 2436,
+        "elapsed_ms": 52197.43,
+        "selected_correct": 4,
+        "correct": 4,
+        "overfetch": 0,
+        "elapsed_ms_per_success": 13049.36,
+        "tokens_per_success": 609.0,
+        "calls_per_success": 4.0,
+        "context_bytes_per_success": 0.0,
+        "n": 16,
+        "invalid": 0,
+        "selection_rate": 0.25,
+        "success_rate": 0.25,
+        "expansion_rate": 0.0,
+        "cases": {
+          "reviews": {
+            "calls": 4,
+            "expansions": 0,
+            "prompt_tokens": 552,
+            "completion_tokens": 48,
+            "context_bytes": 0,
+            "tokens": 600,
+            "elapsed_ms": 8396.69,
+            "selected_correct": 0,
+            "correct": 0,
+            "overfetch": 0,
+            "elapsed_ms_per_success": null,
+            "tokens_per_success": null,
+            "calls_per_success": null,
+            "context_bytes_per_success": null,
+            "n": 4,
+            "invalid": 0,
+            "selection_rate": 0.0,
+            "success_rate": 0.0,
+            "expansion_rate": 0.0
+          },
+          "specs": {
+            "calls": 4,
+            "expansions": 0,
+            "prompt_tokens": 564,
+            "completion_tokens": 48,
+            "context_bytes": 0,
+            "tokens": 612,
+            "elapsed_ms": 8203.75,
+            "selected_correct": 0,
+            "correct": 0,
+            "overfetch": 0,
+            "elapsed_ms_per_success": null,
+            "tokens_per_success": null,
+            "calls_per_success": null,
+            "context_bytes_per_success": null,
+            "n": 4,
+            "invalid": 0,
+            "selection_rate": 0.0,
+            "success_rate": 0.0,
+            "expansion_rate": 0.0
+          },
+          "compare": {
+            "calls": 4,
+            "expansions": 0,
+            "prompt_tokens": 560,
+            "completion_tokens": 48,
+            "context_bytes": 0,
+            "tokens": 608,
+            "elapsed_ms": 26356.21,
+            "selected_correct": 4,
+            "correct": 4,
+            "overfetch": 0,
+            "elapsed_ms_per_success": 6589.05,
+            "tokens_per_success": 152.0,
+            "calls_per_success": 1.0,
+            "context_bytes_per_success": 0.0,
+            "n": 4,
+            "invalid": 0,
+            "selection_rate": 1.0,
+            "success_rate": 1.0,
+            "expansion_rate": 0.0
+          },
+          "combine": {
+            "calls": 4,
+            "expansions": 0,
+            "prompt_tokens": 568,
+            "completion_tokens": 48,
+            "context_bytes": 0,
+            "tokens": 616,
+            "elapsed_ms": 9240.78,
+            "selected_correct": 0,
+            "correct": 0,
+            "overfetch": 0,
+            "elapsed_ms_per_success": null,
+            "tokens_per_success": null,
+            "calls_per_success": null,
+            "context_bytes_per_success": null,
+            "n": 4,
+            "invalid": 0,
+            "selection_rate": 0.0,
+            "success_rate": 0.0,
+            "expansion_rate": 0.0
+          }
+        }
+      },
+      "full": {
+        "calls": 16,
+        "expansions": 0,
+        "prompt_tokens": 21016,
+        "completion_tokens": 192,
+        "context_bytes": 64544,
+        "tokens": 21208,
+        "elapsed_ms": 82112.11,
+        "selected_correct": 16,
+        "correct": 16,
+        "overfetch": 0,
+        "elapsed_ms_per_success": 5132.01,
+        "tokens_per_success": 1325.5,
+        "calls_per_success": 1.0,
+        "context_bytes_per_success": 4034.0,
+        "n": 16,
+        "invalid": 0,
+        "selection_rate": 1.0,
+        "success_rate": 1.0,
+        "expansion_rate": 0.0,
+        "cases": {
+          "reviews": {
+            "calls": 4,
+            "expansions": 0,
+            "prompt_tokens": 5245,
+            "completion_tokens": 48,
+            "context_bytes": 16136,
+            "tokens": 5293,
+            "elapsed_ms": 16353.79,
+            "selected_correct": 4,
+            "correct": 4,
+            "overfetch": 0,
+            "elapsed_ms_per_success": 4088.45,
+            "tokens_per_success": 1323.25,
+            "calls_per_success": 1.0,
+            "context_bytes_per_success": 4034.0,
+            "n": 4,
+            "invalid": 0,
+            "selection_rate": 1.0,
+            "success_rate": 1.0,
+            "expansion_rate": 0.0
+          },
+          "specs": {
+            "calls": 4,
+            "expansions": 0,
+            "prompt_tokens": 5257,
+            "completion_tokens": 48,
+            "context_bytes": 16136,
+            "tokens": 5305,
+            "elapsed_ms": 15884.42,
+            "selected_correct": 4,
+            "correct": 4,
+            "overfetch": 0,
+            "elapsed_ms_per_success": 3971.11,
+            "tokens_per_success": 1326.25,
+            "calls_per_success": 1.0,
+            "context_bytes_per_success": 4034.0,
+            "n": 4,
+            "invalid": 0,
+            "selection_rate": 1.0,
+            "success_rate": 1.0,
+            "expansion_rate": 0.0
+          },
+          "compare": {
+            "calls": 4,
+            "expansions": 0,
+            "prompt_tokens": 5253,
+            "completion_tokens": 48,
+            "context_bytes": 16136,
+            "tokens": 5301,
+            "elapsed_ms": 25724.82,
+            "selected_correct": 4,
+            "correct": 4,
+            "overfetch": 0,
+            "elapsed_ms_per_success": 6431.2,
+            "tokens_per_success": 1325.25,
+            "calls_per_success": 1.0,
+            "context_bytes_per_success": 4034.0,
+            "n": 4,
+            "invalid": 0,
+            "selection_rate": 1.0,
+            "success_rate": 1.0,
+            "expansion_rate": 0.0
+          },
+          "combine": {
+            "calls": 4,
+            "expansions": 0,
+            "prompt_tokens": 5261,
+            "completion_tokens": 48,
+            "context_bytes": 16136,
+            "tokens": 5309,
+            "elapsed_ms": 24149.08,
+            "selected_correct": 4,
+            "correct": 4,
+            "overfetch": 0,
+            "elapsed_ms_per_success": 6037.27,
+            "tokens_per_success": 1327.25,
+            "calls_per_success": 1.0,
+            "context_bytes_per_success": 4034.0,
+            "n": 4,
+            "invalid": 0,
+            "selection_rate": 1.0,
+            "success_rate": 1.0,
+            "expansion_rate": 0.0
+          }
+        }
+      },
+      "index": {
+        "calls": 16,
+        "expansions": 0,
+        "prompt_tokens": 4740,
+        "completion_tokens": 192,
+        "context_bytes": 7136,
+        "tokens": 4932,
+        "elapsed_ms": 83844.61,
+        "selected_correct": 16,
+        "correct": 16,
+        "overfetch": 0,
+        "elapsed_ms_per_success": 5240.29,
+        "tokens_per_success": 308.25,
+        "calls_per_success": 1.0,
+        "context_bytes_per_success": 446.0,
+        "n": 16,
+        "invalid": 0,
+        "selection_rate": 1.0,
+        "success_rate": 1.0,
+        "expansion_rate": 0.0,
+        "cases": {
+          "reviews": {
+            "calls": 4,
+            "expansions": 0,
+            "prompt_tokens": 1176,
+            "completion_tokens": 48,
+            "context_bytes": 1784,
+            "tokens": 1224,
+            "elapsed_ms": 15107.72,
+            "selected_correct": 4,
+            "correct": 4,
+            "overfetch": 0,
+            "elapsed_ms_per_success": 3776.93,
+            "tokens_per_success": 306.0,
+            "calls_per_success": 1.0,
+            "context_bytes_per_success": 446.0,
+            "n": 4,
+            "invalid": 0,
+            "selection_rate": 1.0,
+            "success_rate": 1.0,
+            "expansion_rate": 0.0
+          },
+          "specs": {
+            "calls": 4,
+            "expansions": 0,
+            "prompt_tokens": 1188,
+            "completion_tokens": 48,
+            "context_bytes": 1784,
+            "tokens": 1236,
+            "elapsed_ms": 19818.1,
+            "selected_correct": 4,
+            "correct": 4,
+            "overfetch": 0,
+            "elapsed_ms_per_success": 4954.52,
+            "tokens_per_success": 309.0,
+            "calls_per_success": 1.0,
+            "context_bytes_per_success": 446.0,
+            "n": 4,
+            "invalid": 0,
+            "selection_rate": 1.0,
+            "success_rate": 1.0,
+            "expansion_rate": 0.0
+          },
+          "compare": {
+            "calls": 4,
+            "expansions": 0,
+            "prompt_tokens": 1184,
+            "completion_tokens": 48,
+            "context_bytes": 1784,
+            "tokens": 1232,
+            "elapsed_ms": 21957.5,
+            "selected_correct": 4,
+            "correct": 4,
+            "overfetch": 0,
+            "elapsed_ms_per_success": 5489.38,
+            "tokens_per_success": 308.0,
+            "calls_per_success": 1.0,
+            "context_bytes_per_success": 446.0,
+            "n": 4,
+            "invalid": 0,
+            "selection_rate": 1.0,
+            "success_rate": 1.0,
+            "expansion_rate": 0.0
+          },
+          "combine": {
+            "calls": 4,
+            "expansions": 0,
+            "prompt_tokens": 1192,
+            "completion_tokens": 48,
+            "context_bytes": 1784,
+            "tokens": 1240,
+            "elapsed_ms": 26961.29,
+            "selected_correct": 4,
+            "correct": 4,
+            "overfetch": 0,
+            "elapsed_ms_per_success": 6740.32,
+            "tokens_per_success": 310.0,
+            "calls_per_success": 1.0,
+            "context_bytes_per_success": 446.0,
+            "n": 4,
+            "invalid": 0,
+            "selection_rate": 1.0,
+            "success_rate": 1.0,
+            "expansion_rate": 0.0
+          }
+        }
+      }
+    },
+    "timing": {
+      "full": {
+        "n": 16,
+        "calls": 16,
+        "prompt": 21016,
+        "completion": 192,
+        "elapsed_ms": 82112.11,
+        "p50_ms": 5178.47,
+        "p95_ms": 7458.05,
+        "faults": 0
+      },
+      "index": {
+        "n": 16,
+        "calls": 16,
+        "prompt": 4740,
+        "completion": 192,
+        "elapsed_ms": 83844.61,
+        "p50_ms": 5297.66,
+        "p95_ms": 7346.3,
+        "faults": 0
+      },
+      "none": {
+        "n": 16,
+        "calls": 16,
+        "prompt": 2244,
+        "completion": 192,
+        "elapsed_ms": 52197.43,
+        "p50_ms": 1890.38,
+        "p95_ms": 7805.65,
+        "faults": 0
+      }
+    },
+    "valid": true,
+    "comparisons": {
+      "full_vs_none": {
+        "n": 16,
+        "valid": 16,
+        "invalid": 0,
+        "both": 4,
+        "off_only": 0,
+        "on_only": 12,
+        "neither": 0,
+        "success_delta": 12,
+        "paired_savings": {
+          "elapsed_ms": {
+            "n": 4,
+            "median_pct": 1.44
+          },
+          "prompt_tokens": {
+            "n": 4,
+            "median_pct": -840.0
+          },
+          "tokens": {
+            "n": 4,
+            "median_pct": -773.68
+          },
+          "calls": {
+            "n": 4,
+            "median_pct": 0.0
+          },
+          "context_bytes": {
+            "n": 0,
+            "median_pct": null
+          }
+        }
+      },
+      "index_vs_none": {
+        "n": 16,
+        "valid": 16,
+        "invalid": 0,
+        "both": 4,
+        "off_only": 0,
+        "on_only": 12,
+        "neither": 0,
+        "success_delta": 12,
+        "paired_savings": {
+          "elapsed_ms": {
+            "n": 4,
+            "median_pct": 17.47
+          },
+          "prompt_tokens": {
+            "n": 4,
+            "median_pct": -111.43
+          },
+          "tokens": {
+            "n": 4,
+            "median_pct": -102.63
+          },
+          "calls": {
+            "n": 4,
+            "median_pct": 0.0
+          },
+          "context_bytes": {
+            "n": 0,
+            "median_pct": null
+          }
+        }
+      },
+      "index_vs_full": {
+        "n": 16,
+        "valid": 16,
+        "invalid": 0,
+        "both": 16,
+        "off_only": 0,
+        "on_only": 0,
+        "neither": 0,
+        "success_delta": 0,
+        "paired_savings": {
+          "elapsed_ms": {
+            "n": 16,
+            "median_pct": -3.63
+          },
+          "prompt_tokens": {
+            "n": 16,
+            "median_pct": 77.47
+          },
+          "tokens": {
+            "n": 16,
+            "median_pct": 76.77
+          },
+          "calls": {
+            "n": 16,
+            "median_pct": 0.0
+          },
+          "context_bytes": {
+            "n": 16,
+            "median_pct": 88.94
+          }
+        }
+      }
+    }
+  },
+  "source_links": {
+    "without_links": {
+      "calls": 8,
+      "expansions": 0,
+      "prompt_tokens": 1714,
+      "completion_tokens": 96,
+      "context_bytes": 1496,
+      "tokens": 1810,
+      "elapsed_ms": 44357.31,
+      "selected_correct": 8,
+      "correct": 8,
+      "overfetch": 0,
+      "elapsed_ms_per_success": 5544.66,
+      "tokens_per_success": 226.25,
+      "calls_per_success": 1.0,
+      "context_bytes_per_success": 187.0,
+      "n": 8,
+      "invalid": 0,
+      "selection_rate": 1.0,
+      "success_rate": 1.0,
+      "expansion_rate": 0.0
+    },
+    "with_links": {
+      "calls": 8,
+      "expansions": 0,
+      "prompt_tokens": 2370,
+      "completion_tokens": 96,
+      "context_bytes": 3568,
+      "tokens": 2466,
+      "elapsed_ms": 38033.29,
+      "selected_correct": 8,
+      "correct": 8,
+      "overfetch": 0,
+      "elapsed_ms_per_success": 4754.16,
+      "tokens_per_success": 308.25,
+      "calls_per_success": 1.0,
+      "context_bytes_per_success": 446.0,
+      "n": 8,
+      "invalid": 0,
+      "selection_rate": 1.0,
+      "success_rate": 1.0,
+      "expansion_rate": 0.0
+    },
+    "comparison": {
+      "n": 8,
+      "valid": 8,
+      "invalid": 0,
+      "both": 8,
+      "off_only": 0,
+      "on_only": 0,
+      "neither": 0,
+      "success_delta": 0,
+      "paired_savings": {
+        "elapsed_ms": {
+          "n": 8,
+          "median_pct": 7.39
+        },
+        "prompt_tokens": {
+          "n": 8,
+          "median_pct": -38.23
+        },
+        "tokens": {
+          "n": 8,
+          "median_pct": -36.2
+        },
+        "calls": {
+          "n": 8,
+          "median_pct": 0.0
+        },
+        "context_bytes": {
+          "n": 8,
+          "median_pct": -138.5
+        }
+      }
+    }
+  },
+  "disclosures": {
+    "groups": {
+      "warm": {
+        "attempts": 1,
+        "verified": 1,
+        "model_calls": 0,
+        "tokens": 0
+      },
+      "structure": {
+        "attempts": 2,
+        "verified": 0,
+        "model_calls": 0,
+        "tokens": 0
+      },
+      "auto_empty": {
+        "attempts": 2,
+        "verified": 2,
+        "model_calls": 2,
+        "tokens": 310
+      },
+      "auto": {
+        "attempts": 2,
+        "verified": 2,
+        "model_calls": 0,
+        "tokens": 0
+      }
+    },
+    "mechanism_verified": true
+  },
+  "experiment": {
+    "summary": {
+      "attempts": 75,
+      "verified": 74,
+      "pairs": {
+        "both": 20,
+        "off_only": 0,
+        "on_only": 0,
+        "neither": 0,
+        "invalid": 0
+      },
+      "structure": {
+        "trials": 20,
+        "correct": 20,
+        "elapsed_ms": 71534.03,
+        "model_calls": 0,
+        "model_ms": 0.0,
+        "tokens": 0
+      },
+      "vs_structure": {
+        "n": 20,
+        "median_pct": 2.03
+      },
+      "cold": {
+        "trials": 10,
+        "correct": 10,
+        "elapsed_ms": 73463.18,
+        "model_calls": 15,
+        "model_ms": 37381.61,
+        "tokens": 2050
+      },
+      "off": {
+        "trials": 20,
+        "correct": 20,
+        "elapsed_ms": 150910.72,
+        "model_calls": 30,
+        "model_ms": 78502.97,
+        "tokens": 4100
+      },
+      "on": {
+        "trials": 20,
+        "correct": 20,
+        "elapsed_ms": 71601.73,
+        "model_calls": 0,
+        "model_ms": 0.0,
+        "tokens": 0
+      },
+      "paired_savings": {
+        "elapsed_ms": {
+          "n": 20,
+          "median_pct": 49.6
+        },
+        "model_calls": {
+          "n": 20,
+          "median_pct": 100.0
+        },
+        "tokens": {
+          "n": 20,
+          "median_pct": 100.0
+        }
+      },
+      "repair_verified": false
+    },
+    "timing": {
+      "K1": {
+        "n": 1,
+        "calls": 1,
+        "prompt": 123,
+        "completion": 14,
+        "elapsed_ms": 4800.71,
+        "p50_ms": 4800.71,
+        "p95_ms": 4800.71,
+        "faults": 0
+      },
+      "K2": {
+        "n": 1,
+        "calls": 0,
+        "prompt": 0,
+        "completion": 0,
+        "elapsed_ms": 491.43,
+        "p50_ms": 491.43,
+        "p95_ms": 491.43,
+        "faults": 1
+      },
+      "change": {
+        "n": 2,
+        "calls": 1,
+        "prompt": 123,
+        "completion": 14,
+        "elapsed_ms": 8706.76,
+        "p50_ms": 4353.38,
+        "p95_ms": 4727.32,
+        "faults": 0
+      },
+      "cold": {
+        "n": 10,
+        "calls": 15,
+        "prompt": 1855,
+        "completion": 195,
+        "elapsed_ms": 73463.18,
+        "p50_ms": 7540.92,
+        "p95_ms": 10311.73,
+        "faults": 0
+      },
+      "control": {
+        "n": 1,
+        "calls": 0,
+        "prompt": 0,
+        "completion": 0,
+        "elapsed_ms": 2456.74,
+        "p50_ms": 2456.74,
+        "p95_ms": 2456.74,
+        "faults": 0
+      },
+      "off": {
+        "n": 20,
+        "calls": 30,
+        "prompt": 3710,
+        "completion": 390,
+        "elapsed_ms": 150910.72,
+        "p50_ms": 6733.34,
+        "p95_ms": 12045.91,
+        "faults": 0
+      },
+      "on": {
+        "n": 20,
+        "calls": 0,
+        "prompt": 0,
+        "completion": 0,
+        "elapsed_ms": 71601.73,
+        "p50_ms": 3438.16,
+        "p95_ms": 4961.3,
+        "faults": 0
+      },
+      "structure": {
+        "n": 20,
+        "calls": 0,
+        "prompt": 0,
+        "completion": 0,
+        "elapsed_ms": 71534.03,
+        "p50_ms": 3464.49,
+        "p95_ms": 4933.15,
+        "faults": 0
+      }
+    }
+  },
+  "experiment_seed101_recheck": {
+    "attempts": 19,
+    "verified": 19,
+    "pairs": {
+      "both": 4,
+      "off_only": 0,
+      "on_only": 0,
+      "neither": 0,
+      "invalid": 0
+    },
+    "structure": {
+      "trials": 4,
+      "correct": 4,
+      "elapsed_ms": 14220.18,
+      "model_calls": 0,
+      "model_ms": 0.0,
+      "tokens": 0
+    },
+    "vs_structure": {
+      "n": 4,
+      "median_pct": 0.26
+    },
+    "cold": {
+      "trials": 2,
+      "correct": 2,
+      "elapsed_ms": 13334.75,
+      "model_calls": 3,
+      "model_ms": 5974.07,
+      "tokens": 410
+    },
+    "off": {
+      "trials": 4,
+      "correct": 4,
+      "elapsed_ms": 27579.76,
+      "model_calls": 6,
+      "model_ms": 13647.02,
+      "tokens": 820
+    },
+    "on": {
+      "trials": 4,
+      "correct": 4,
+      "elapsed_ms": 14349.63,
+      "model_calls": 0,
+      "model_ms": 0.0,
+      "tokens": 0
+    },
+    "paired_savings": {
+      "elapsed_ms": {
+        "n": 4,
+        "median_pct": 46.67
+      },
+      "model_calls": {
+        "n": 4,
+        "median_pct": 100.0
+      },
+      "tokens": {
+        "n": 4,
+        "median_pct": 100.0
+      }
+    },
+    "repair_verified": true
+  },
+  "dream": {
+    "summary": {
+      "valid": true,
+      "arms": {
+        "off": {
+          "n": 20,
+          "correct": 20,
+          "model_calls": 20,
+          "elapsed_ms": 97012.67,
+          "tokens": 3120,
+          "elapsed_ms_per_success": 4850.63,
+          "tokens_per_success": 156.0,
+          "routes": {
+            "model": 20
+          },
+          "stages": {
+            "known": {
+              "n": 5,
+              "correct": 5,
+              "model_calls": 5,
+              "elapsed_ms": 22261.98,
+              "tokens": 775,
+              "elapsed_ms_per_success": 4452.4,
+              "tokens_per_success": 155.0,
+              "routes": {
+                "model": 5
+              }
+            },
+            "new": {
+              "n": 5,
+              "correct": 5,
+              "model_calls": 5,
+              "elapsed_ms": 25869.71,
+              "tokens": 785,
+              "elapsed_ms_per_success": 5173.94,
+              "tokens_per_success": 157.0,
+              "routes": {
+                "model": 5
+              }
+            },
+            "collision": {
+              "n": 5,
+              "correct": 5,
+              "model_calls": 5,
+              "elapsed_ms": 24231.11,
+              "tokens": 785,
+              "elapsed_ms_per_success": 4846.22,
+              "tokens_per_success": 157.0,
+              "routes": {
+                "model": 5
+              }
+            },
+            "unrelated": {
+              "n": 5,
+              "correct": 5,
+              "model_calls": 5,
+              "elapsed_ms": 24649.87,
+              "tokens": 775,
+              "elapsed_ms_per_success": 4929.97,
+              "tokens_per_success": 155.0,
+              "routes": {
+                "model": 5
+              }
+            }
+          }
+        },
+        "exact": {
+          "n": 20,
+          "correct": 20,
+          "model_calls": 15,
+          "elapsed_ms": 94028.42,
+          "tokens": 2345,
+          "elapsed_ms_per_success": 4701.42,
+          "tokens_per_success": 117.25,
+          "routes": {
+            "exact": 5,
+            "model": 15
+          },
+          "stages": {
+            "known": {
+              "n": 5,
+              "correct": 5,
+              "model_calls": 0,
+              "elapsed_ms": 12738.16,
+              "tokens": 0,
+              "elapsed_ms_per_success": 2547.63,
+              "tokens_per_success": 0.0,
+              "routes": {
+                "exact": 5
+              }
+            },
+            "new": {
+              "n": 5,
+              "correct": 5,
+              "model_calls": 5,
+              "elapsed_ms": 26422.55,
+              "tokens": 785,
+              "elapsed_ms_per_success": 5284.51,
+              "tokens_per_success": 157.0,
+              "routes": {
+                "model": 5
+              }
+            },
+            "collision": {
+              "n": 5,
+              "correct": 5,
+              "model_calls": 5,
+              "elapsed_ms": 27575.93,
+              "tokens": 785,
+              "elapsed_ms_per_success": 5515.19,
+              "tokens_per_success": 157.0,
+              "routes": {
+                "model": 5
+              }
+            },
+            "unrelated": {
+              "n": 5,
+              "correct": 5,
+              "model_calls": 5,
+              "elapsed_ms": 27291.78,
+              "tokens": 775,
+              "elapsed_ms_per_success": 5458.36,
+              "tokens_per_success": 155.0,
+              "routes": {
+                "model": 5
+              }
+            }
+          }
+        },
+        "dream": {
+          "n": 20,
+          "correct": 20,
+          "model_calls": 10,
+          "elapsed_ms": 74052.69,
+          "tokens": 1560,
+          "elapsed_ms_per_success": 3702.63,
+          "tokens_per_success": 78.0,
+          "routes": {
+            "exact": 5,
+            "dream": 5,
+            "model": 10
+          },
+          "stages": {
+            "known": {
+              "n": 5,
+              "correct": 5,
+              "model_calls": 0,
+              "elapsed_ms": 12196.01,
+              "tokens": 0,
+              "elapsed_ms_per_success": 2439.2,
+              "tokens_per_success": 0.0,
+              "routes": {
+                "exact": 5
+              }
+            },
+            "new": {
+              "n": 5,
+              "correct": 5,
+              "model_calls": 0,
+              "elapsed_ms": 12774.26,
+              "tokens": 0,
+              "elapsed_ms_per_success": 2554.85,
+              "tokens_per_success": 0.0,
+              "routes": {
+                "dream": 5
+              }
+            },
+            "collision": {
+              "n": 5,
+              "correct": 5,
+              "model_calls": 5,
+              "elapsed_ms": 24378.83,
+              "tokens": 785,
+              "elapsed_ms_per_success": 4875.77,
+              "tokens_per_success": 157.0,
+              "routes": {
+                "model": 5
+              }
+            },
+            "unrelated": {
+              "n": 5,
+              "correct": 5,
+              "model_calls": 5,
+              "elapsed_ms": 24703.59,
+              "tokens": 775,
+              "elapsed_ms_per_success": 4940.72,
+              "tokens_per_success": 155.0,
+              "routes": {
+                "model": 5
+              }
+            }
+          }
+        },
+        "lexical": {
+          "n": 20,
+          "correct": 20,
+          "model_calls": 5,
+          "elapsed_ms": 62647.07,
+          "tokens": 785,
+          "elapsed_ms_per_success": 3132.35,
+          "tokens_per_success": 39.25,
+          "routes": {
+            "lexical": 15,
+            "model": 5
+          },
+          "stages": {
+            "known": {
+              "n": 5,
+              "correct": 5,
+              "model_calls": 0,
+              "elapsed_ms": 12762.09,
+              "tokens": 0,
+              "elapsed_ms_per_success": 2552.42,
+              "tokens_per_success": 0.0,
+              "routes": {
+                "lexical": 5
+              }
+            },
+            "new": {
+              "n": 5,
+              "correct": 5,
+              "model_calls": 0,
+              "elapsed_ms": 11585.39,
+              "tokens": 0,
+              "elapsed_ms_per_success": 2317.08,
+              "tokens_per_success": 0.0,
+              "routes": {
+                "lexical": 5
+              }
+            },
+            "collision": {
+              "n": 5,
+              "correct": 5,
+              "model_calls": 5,
+              "elapsed_ms": 25860.04,
+              "tokens": 785,
+              "elapsed_ms_per_success": 5172.01,
+              "tokens_per_success": 157.0,
+              "routes": {
+                "model": 5
+              }
+            },
+            "unrelated": {
+              "n": 5,
+              "correct": 5,
+              "model_calls": 0,
+              "elapsed_ms": 12439.55,
+              "tokens": 0,
+              "elapsed_ms_per_success": 2487.91,
+              "tokens_per_success": 0.0,
+              "routes": {
+                "lexical": 5
+              }
+            }
+          }
+        }
+      },
+      "comparisons": {
+        "exact_vs_off": {
+          "all": {
+            "n": 20,
+            "valid": 20,
+            "invalid": 0,
+            "both": 20,
+            "off_only": 0,
+            "on_only": 0,
+            "neither": 0,
+            "paired_savings": {
+              "elapsed_ms": {
+                "n": 20,
+                "median_pct": 10.17
+              },
+              "tokens": {
+                "n": 20,
+                "median_pct": 0.0
+              },
+              "model_calls": {
+                "n": 20,
+                "median_pct": 0.0
+              }
+            }
+          },
+          "new": {
+            "n": 5,
+            "valid": 5,
+            "invalid": 0,
+            "both": 5,
+            "off_only": 0,
+            "on_only": 0,
+            "neither": 0,
+            "paired_savings": {
+              "elapsed_ms": {
+                "n": 5,
+                "median_pct": 6.64
+              },
+              "tokens": {
+                "n": 5,
+                "median_pct": 0.0
+              },
+              "model_calls": {
+                "n": 5,
+                "median_pct": 0.0
+              }
+            }
+          }
+        },
+        "dream_vs_exact": {
+          "all": {
+            "n": 20,
+            "valid": 20,
+            "invalid": 0,
+            "both": 20,
+            "off_only": 0,
+            "on_only": 0,
+            "neither": 0,
+            "paired_savings": {
+              "elapsed_ms": {
+                "n": 20,
+                "median_pct": 19.17
+              },
+              "tokens": {
+                "n": 15,
+                "median_pct": 0.0
+              },
+              "model_calls": {
+                "n": 15,
+                "median_pct": 0.0
+              }
+            }
+          },
+          "new": {
+            "n": 5,
+            "valid": 5,
+            "invalid": 0,
+            "both": 5,
+            "off_only": 0,
+            "on_only": 0,
+            "neither": 0,
+            "paired_savings": {
+              "elapsed_ms": {
+                "n": 5,
+                "median_pct": 53.74
+              },
+              "tokens": {
+                "n": 5,
+                "median_pct": 100.0
+              },
+              "model_calls": {
+                "n": 5,
+                "median_pct": 100.0
+              }
+            }
+          }
+        },
+        "dream_vs_lexical": {
+          "all": {
+            "n": 20,
+            "valid": 20,
+            "invalid": 0,
+            "both": 20,
+            "off_only": 0,
+            "on_only": 0,
+            "neither": 0,
+            "paired_savings": {
+              "elapsed_ms": {
+                "n": 20,
+                "median_pct": -0.69
+              },
+              "tokens": {
+                "n": 5,
+                "median_pct": 0.0
+              },
+              "model_calls": {
+                "n": 5,
+                "median_pct": 0.0
+              }
+            }
+          },
+          "new": {
+            "n": 5,
+            "valid": 5,
+            "invalid": 0,
+            "both": 5,
+            "off_only": 0,
+            "on_only": 0,
+            "neither": 0,
+            "paired_savings": {
+              "elapsed_ms": {
+                "n": 5,
+                "median_pct": -5.04
+              },
+              "tokens": {
+                "n": 0,
+                "median_pct": null
+              },
+              "model_calls": {
+                "n": 0,
+                "median_pct": null
+              }
+            }
+          }
+        }
+      },
+      "decision": {
+        "keep_experimental": true,
+        "qualifies_for_default": false
+      },
+      "extra": {
+        "training_visits": 15,
+        "training_ms": 37031.81,
+        "training_tokens": 0,
+        "offline": [
+          {
+            "status": "validated",
+            "changed": true,
+            "elapsed_ms": 3.91,
+            "tokens": 0,
+            "model_calls": 0
+          },
+          {
+            "status": "validated",
+            "changed": true,
+            "elapsed_ms": 4.11,
+            "tokens": 0,
+            "model_calls": 0
+          },
+          {
+            "status": "validated",
+            "changed": true,
+            "elapsed_ms": 3.94,
+            "tokens": 0,
+            "model_calls": 0
+          },
+          {
+            "status": "validated",
+            "changed": true,
+            "elapsed_ms": 3.81,
+            "tokens": 0,
+            "model_calls": 0
+          },
+          {
+            "status": "validated",
+            "changed": true,
+            "elapsed_ms": 3.9,
+            "tokens": 0,
+            "model_calls": 0
+          }
+        ],
+        "negative_visits": 5,
+        "quarantined": 5
+      }
+    },
+    "timing": {
+      "dream": {
+        "n": 20,
+        "calls": 10,
+        "prompt": 1420,
+        "completion": 140,
+        "elapsed_ms": 74052.69,
+        "p50_ms": 3392.47,
+        "p95_ms": 5893.44,
+        "faults": 0
+      },
+      "exact": {
+        "n": 20,
+        "calls": 15,
+        "prompt": 2135,
+        "completion": 210,
+        "elapsed_ms": 94028.42,
+        "p50_ms": 4622.06,
+        "p95_ms": 6683.81,
+        "faults": 0
+      },
+      "lexical": {
+        "n": 20,
+        "calls": 5,
+        "prompt": 715,
+        "completion": 70,
+        "elapsed_ms": 62647.07,
+        "p50_ms": 2583.39,
+        "p95_ms": 5481.05,
+        "faults": 0
+      },
+      "off": {
+        "n": 20,
+        "calls": 20,
+        "prompt": 2845,
+        "completion": 275,
+        "elapsed_ms": 97012.67,
+        "p50_ms": 4589.06,
+        "p95_ms": 6451.87,
+        "faults": 0
+      }
+    }
+  },
+  "sol_usage": {
+    "primary": {
+      "routing": {
+        "n": 48,
+        "calls": 48,
+        "prompt": 28000,
+        "completion": 576
+      },
+      "source_links": {
+        "n": 16,
+        "calls": 16,
+        "prompt": 4084,
+        "completion": 192
+      },
+      "disclosures": {
+        "n": 7,
+        "calls": 2,
+        "prompt": 284,
+        "completion": 26
+      },
+      "experiment": {
+        "n": 75,
+        "calls": 47,
+        "prompt": 5811,
+        "completion": 613
+      },
+      "dream": {
+        "n": 100,
+        "calls": 50,
+        "prompt": 7115,
+        "completion": 695
+      }
+    },
+    "other": {
+      "routing_discarded": {
+        "n": 54,
+        "calls": 54,
+        "prompt": 31653,
+        "completion": 648
+      },
+      "experiment_seed101_recheck": {
+        "n": 19,
+        "calls": 11,
+        "prompt": 1359,
+        "completion": 145
+      },
+      "dream_interrupted": {
+        "n": 41,
+        "calls": 20,
+        "prompt": 2846,
+        "completion": 278
+      },
+      "smoke": {
+        "n": 1,
+        "calls": 1,
+        "prompt": 91,
+        "completion": 13
+      }
+    },
+    "known_usage": {
+      "calls": 249,
+      "prompt": 81243,
+      "completion": 3186
+    },
+    "unmetered_connection_errors": 3
+  }
+}

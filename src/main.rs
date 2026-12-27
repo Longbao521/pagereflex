@@ -32,6 +32,28 @@ fn send(message: Value) -> Result<()> {
         .map_err(|_| "output failed")
 }
 
+/// Refuse legacy name-only transports before asking them to perform any action.
+fn start() -> Result<pagereflex::Job> {
+    let job: pagereflex::Job = read()?;
+    if job.binding_protocol != 2 {
+        return Err("binding protocol 2 required");
+    }
+    send(json!({"op":"bind","version":2}))?;
+    if !read::<bool>()? {
+        return Err("binding protocol refused");
+    }
+    Ok(job)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Receipt {
+    state: String,
+    #[serde(rename = "ref")]
+    handle: String,
+    step: Step,
+}
+
 struct Channel;
 impl Host for Channel {
     fn context(&mut self, index: &Value) -> Result<()> {
@@ -49,10 +71,15 @@ impl Host for Channel {
 
     fn act(&mut self, id: &str, step: Step, text: Option<&str>) -> Result<()> {
         send(json!({"op": "act", "step": step, "ref": id, "text": text}))?;
-        if read::<bool>()? {
-            Ok(())
-        } else {
-            Err("action refused")
+        let receipt: Receipt = read().map_err(|_| "outcome unknown")?;
+        if receipt.handle != id || receipt.step != step {
+            return Err("outcome unknown");
+        }
+        match receipt.state.as_str() {
+            "sent" => Ok(()),
+            "rejected" => Err("stale binding"),
+            "sent_unverified" => Err("sent but unverified"),
+            _ => Err("outcome unknown"),
         }
     }
 
@@ -70,7 +97,7 @@ impl Host for Channel {
 fn run(route: &mut &'static str) -> Result<Value> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.is_empty() {
-        let result = lookup(read()?, &mut Channel)?;
+        let result = lookup(start()?, &mut Channel)?;
         return Ok(json!({"op":"done","result":result}));
     }
     if let [mode, command, path] = args.as_slice() {
@@ -108,7 +135,7 @@ fn run(route: &mut &'static str) -> Result<Value> {
         _ => return Err(usage),
     };
     let mut store = Store::open(&args[1])?;
-    let result = store.run(read()?, &mut Channel, policy, |outcome| {
+    let result = store.run(start()?, &mut Channel, policy, |outcome| {
         send(json!({"op":"verify","result":outcome}))?;
         read::<bool>()
     });

@@ -1,6 +1,6 @@
 //! The four layers share the scope and write lease of the parent book.
 //! A pointer only addresses the current, independently compiled edition.
-use super::{Book, Scope, Status, Step, Store, LIMIT};
+use super::{Attempt, Book, Scope, Status, Step, Store, Trace, LIMIT};
 use crate::{
     evidence::{Event, Evidence},
     Result,
@@ -41,6 +41,8 @@ pub(super) struct History {
 
 #[derive(Deserialize, Serialize)]
 struct Run {
+    #[serde(default)]
+    attempts: Vec<Attempt>,
     id: u64,
     time: u64,
     version: Option<u64>,
@@ -59,6 +61,8 @@ struct Edition {
 
 #[derive(Deserialize, Serialize, PartialEq)]
 struct Page {
+    #[serde(default)]
+    revision: String,
     group: String,
     role: String,
     purpose: String,
@@ -68,11 +72,46 @@ struct Page {
     sources: Vec<u64>,
 }
 
+impl Page {
+    fn retain_sources(&mut self, keep: impl Fn(&u64) -> bool) {
+        let previous = self.sources.len();
+        self.sources.retain(keep);
+        if previous != self.sources.len() {
+            // Never let a pointer to withdrawn support resolve against a subset.
+            // Chain from the original nonce so re-publication cannot reuse it.
+            let seed = json!([self.revision, self.role, self.sources]).to_string();
+            self.revision = format!("{:x}", Sha256::digest(seed));
+        }
+    }
+}
+
 impl History {
     pub(super) fn next_id(&self) -> u64 {
         self.serial + 1
     }
-    fn append(&mut self, evidence: Evidence, version: Option<u64>, injected: Option<Value>) {
+    pub(super) fn retire_legacy(&mut self) {
+        self.withdraw();
+        for run in &mut self.runs {
+            run.subject = None;
+        }
+    }
+
+    pub(super) fn options_revision(&self) -> Option<String> {
+        self.edition
+            .as_ref()?
+            .pages
+            .iter()
+            .find(|p| p.role == "options")
+            .map(|p| p.revision.clone())
+    }
+
+    fn append(
+        &mut self,
+        evidence: Evidence,
+        version: Option<u64>,
+        injected: Option<Value>,
+        attempts: Vec<Attempt>,
+    ) {
         self.serial += 1;
         self.runs.push(Run {
             id: self.serial,
@@ -81,16 +120,58 @@ impl History {
             evidence,
             subject: None,
             injected,
+            attempts,
         });
         if self.runs.len() > LIMIT {
             let evicted = self.runs.remove(0);
-            if self
-                .edition
-                .as_ref()
-                .is_some_and(|e| e.pages.iter().any(|p| p.sources.contains(&evicted.id)))
-            {
-                self.withdraw();
+            if let Some(edition) = &mut self.edition {
+                for page in &mut edition.pages {
+                    page.retain_sources(|id| *id != evicted.id);
+                }
+                edition.pages.retain(|p| !p.sources.is_empty());
             }
+            self.prune_edges();
+        }
+    }
+
+    // Remove dangling references on the same write that revoked the card.
+    // Edges are resolved from the current edition, never from a cached pointer.
+    fn prune_edges(&mut self) {
+        if let Some(e) = self.edition.as_mut() {
+            if e.pages.is_empty() {
+                self.withdraw();
+                return;
+            }
+            let roles: BTreeSet<_> = e.pages.iter().map(|p| p.role.clone()).collect();
+            for page in &mut e.pages {
+                page.edges.retain(|target| roles.contains(target));
+            }
+        }
+    }
+
+    pub(super) fn revoke_dependencies(&mut self, usable: &BTreeSet<u64>, traces: &[Trace]) {
+        if let Some(e) = self.edition.as_mut() {
+            let live: BTreeSet<_> = traces
+                .iter()
+                .filter(|t| !t.inferred && usable.contains(&t.version))
+                .filter_map(|t| t.run)
+                .collect();
+            for page in &mut e.pages {
+                if matches!(page.role.as_str(), "quote" | "options") {
+                    page.retain_sources(|id| live.contains(id));
+                }
+            }
+            e.pages.retain(|p| !p.sources.is_empty());
+            if e.effect_ready {
+                let current = e.pages.iter().find(|p| p.role == "options");
+                let support = self
+                    .runs
+                    .iter()
+                    .filter(|r| current.is_some_and(|p| p.sources.contains(&r.id)))
+                    .collect::<Vec<_>>();
+                e.effect_ready = independent_effect(&support, traces);
+            }
+            self.prune_edges();
         }
     }
 
@@ -101,8 +182,8 @@ impl History {
         self.edition.as_ref().is_some_and(|e| e.effect_ready)
     }
 
-    fn pointer(scope: &Scope, edition: &Edition, page: &Page) -> String {
-        let seed = json!([scope, edition.id, page.role]).to_string();
+    fn pointer(scope: &Scope, _edition: &Edition, page: &Page) -> String {
+        let seed = json!([scope, page.revision, page.role]).to_string();
         let digest = format!("{:x}", Sha256::digest(seed));
         format!("pr:{}", &digest[..32])
     }
@@ -154,6 +235,12 @@ impl History {
     fn page(&self, scope: &Scope, edition: &Edition, page: &Page) -> Value {
         let mut card = json!(page);
         card["pointer"] = json!(Self::pointer(scope, edition, page));
+        card["dependencies"] = json!(edition
+            .pages
+            .iter()
+            .filter(|other| page.edges.contains(&other.role))
+            .map(|other| json!({"role":other.role, "pointer":Self::pointer(scope,edition,other)}))
+            .collect::<Vec<_>>());
         card["versions"] = json!(self
             .runs
             .iter()
@@ -221,37 +308,27 @@ impl History {
 }
 
 impl Book {
+    pub(super) fn merge_note(&mut self, mut history: History) -> Result<()> {
+        let failed = history
+            .runs
+            .pop()
+            .filter(|r| r.evidence.outcome == "failed" && r.version.is_none())
+            .ok_or(super::DB_ERROR)?;
+        self.record(failed.evidence, None, failed.injected, failed.attempts);
+        Ok(())
+    }
+
     pub(super) fn record(
         &mut self,
         evidence: Evidence,
         version: Option<u64>,
         injected: Option<Value>,
+        attempts: Vec<Attempt>,
     ) {
-        self.history.append(evidence, version, injected);
-        // Failed attempts also consume retention. A success-only FIFO can otherwise
-        // keep a path and its derived rule after the last evidence has disappeared.
+        self.history.append(evidence, version, injected, attempts);
         let cutoff = self.history.serial.saturating_sub(LIMIT as u64);
-        let before = self.traces.len();
-        self.traces.retain(|t| t.run.is_none_or(|id| id > cutoff));
-        if self.traces.len() > LIMIT {
-            // Legacy traces may predate run numbering.
-            self.traces.remove(0);
-        }
-        if before == self.traces.len() {
-            return;
-        }
-        for v in &mut self.versions {
-            if v.status == Status::Active && !self.traces.iter().any(|t| t.version == v.id) {
-                v.status = Status::Superseded;
-            }
-        }
-        if self
-            .learned
-            .as_ref()
-            .is_some_and(|g| g.status == Status::Active)
-        {
-            self.learned = None;
-        }
+        self.traces.retain(|t| t.run.is_some_and(|id| id > cutoff));
+        self.refresh_support();
     }
 
     pub(super) fn notes(&self) -> Value {
@@ -260,7 +337,7 @@ impl Book {
             if r.subject.is_some() {return r.observation_note();}
             let v=self.versions.iter().find(|v|Some(v.id)==r.version);
             json!({"run":r.id,"outcome":r.evidence.outcome,"route":r.evidence.route,
-                "steps":r.evidence.steps,"version":r.version,
+                "steps":r.evidence.steps,"version":r.version,"attempts":r.attempts,
                 "path":v.map(|v|&v.steps),
                 "reusable":v.is_some_and(|v|v.status==Status::Active) && r.evidence.outcome=="verified",
                 "effects":{"options_opened":r.evidence.options_opened,"quote_changed":r.evidence.quote_changed,
@@ -273,12 +350,27 @@ impl Book {
         if self.disabled {
             return false;
         }
-        let verified: Vec<_> = self
+        // The verified prefix is independent of a later disclosure rule.
+        // A quarantined disclosure may still prove a successful search.
+        let prefix: Vec<_> = self
             .history
             .runs
             .iter()
             .filter(|r| {
-                r.evidence.outcome == "verified" && self.active().any(|v| Some(v.id) == r.version)
+                r.evidence.outcome == "verified" && self.traces.iter().any(|t| t.run == Some(r.id))
+            })
+            .collect();
+        let verified: Vec<_> = prefix
+            .iter()
+            .copied()
+            .filter(|r| {
+                self.traces
+                    .iter()
+                    .any(|t| t.run == Some(r.id) && !t.inferred)
+                    && self
+                        .versions
+                        .iter()
+                        .any(|v| v.status.usable() && Some(v.id) == r.version)
             })
             .collect();
         let mut pages = vec![];
@@ -289,7 +381,12 @@ impl Book {
                        edges: &[&str],
                        checks: &[&str],
                        supports: fn(&Evidence) -> bool| {
-            let sources: Vec<_> = verified
+            let pool = if matches!(role, "options" | "quote") {
+                &verified
+            } else {
+                &prefix
+            };
+            let sources: Vec<_> = pool
                 .iter()
                 .filter(|r| supports(&r.evidence))
                 .map(|r| r.id)
@@ -300,6 +397,7 @@ impl Book {
             let strings =
                 |values: &[&str]| values.iter().map(|x| x.to_string()).collect::<Vec<_>>();
             pages.push(Page {
+                revision: String::new(),
                 group: group.into(),
                 role: role.into(),
                 purpose: purpose.into(),
@@ -377,31 +475,56 @@ impl Book {
         for p in &mut pages {
             p.edges.retain(|r| roles.contains(r));
         }
-        // Independent evidence from different inputs. No inferred success is a teacher.
-        let independent = verified
-            .iter()
-            .filter(|r| {
-                r.evidence.linked_options
-                    && r.evidence.options_opened
-                    && r.evidence.quote_changed
-                    && !r.evidence.steps.contains(&ChooseCapacity)
-            })
-            .filter_map(|r| {
-                self.traces
-                    .iter()
-                    .find(|t| t.run == Some(r.id) && !t.inferred)
-            })
-            .map(|t| &t.subject)
-            .collect::<BTreeSet<_>>();
-        let effect_ready = independent.len() >= 3 && !self.effect_blocked;
-        self.history.install(pages, effect_ready, nonce)
+        self.history.install(
+            pages,
+            independent_effect(&verified, &self.traces),
+            nonce,
+            false,
+        )
     }
 }
 
+fn independent_effect(verified: &[&Run], traces: &[Trace]) -> bool {
+    verified
+        .iter()
+        .filter(|r| {
+            r.evidence.linked_options
+                && r.evidence.options_opened
+                && r.evidence.quote_changed
+                && !r.evidence.steps.contains(&Step::ChooseCapacity)
+        })
+        .filter_map(|r| traces.iter().find(|t| t.run == Some(r.id) && !t.inferred))
+        .map(|t| &t.subject)
+        .collect::<BTreeSet<_>>()
+        .len()
+        >= 3
+}
+
 impl History {
-    fn install(&mut self, pages: Vec<Page>, effect_ready: bool, nonce: String) -> bool {
+    fn install(
+        &mut self,
+        mut pages: Vec<Page>,
+        effect_ready: bool,
+        nonce: String,
+        discovery: bool,
+    ) -> bool {
         if pages.is_empty() {
             return self.edition.take().is_some();
+        }
+        // A role pointer outlives unrelated changes. A withdrawn role always
+        // gets a fresh nonce even if its evidence is byte-for-byte identical.
+        for p in &mut pages {
+            let same = self.edition.as_ref().and_then(|e| {
+                e.pages.iter().find(|old| {
+                    old.role == p.role
+                        && old.group == p.group
+                        && old.purpose == p.purpose
+                        && old.tags == p.tags
+                        && old.checks == p.checks
+                        && (discovery || old.sources == p.sources)
+                })
+            });
+            p.revision = same.map_or_else(|| nonce.clone(), |old| old.revision.clone());
         }
         if self
             .edition

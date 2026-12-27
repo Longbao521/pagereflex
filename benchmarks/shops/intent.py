@@ -1,6 +1,7 @@
 """One host-model call to extract evidence needs, independent of the site catalog."""
 from __future__ import annotations
 
+from itertools import product
 import time
 
 from .planner import Planner
@@ -44,7 +45,9 @@ class IntentPlanner(Planner):
         self.calls += 1
         start = time.monotonic()
         try:
-            response = self._request(payload)
+            allowed = ["其他", *("、".join(tags) for n in (1, 2, 3)
+                                for tags in product(_LABELS, repeat=n))]
+            response = self._request(payload, allowed=allowed)
         except ValueError:
             self.usage_complete = False
             raise
@@ -55,6 +58,6 @@ class IntentPlanner(Planner):
             choice = response["choices"][0]
             if choice["finish_reason"] != "stop":
                 raise ValueError("incomplete intent")
-            return _requirements(choice["message"]["content"])
+            return _requirements(self._choice_text(choice["message"]["content"]))
         except (KeyError, TypeError, IndexError) as exc:
             raise ValueError("missing intent") from exc

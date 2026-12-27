@@ -64,6 +64,10 @@ pub struct Job {
     selection: Selection,
     #[serde(default)]
     inject: Option<memory::Query>,
+    #[serde(default)]
+    pub binding_protocol: u8,
+    #[serde(default)]
+    action_driver: Option<evidence::ActionDriver>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -72,6 +76,8 @@ pub struct Control {
     id: String,
     role: String,
     name: String,
+    #[serde(default)]
+    step: Option<Step>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -88,6 +94,8 @@ pub struct Quote {
 pub struct Target {
     pub name: String,
     pub effect: String,
+    #[serde(default)]
+    pub handle: String,
 }
 
 /// Only visible information about the current detail view.
@@ -98,33 +106,87 @@ pub struct View {
     pub expanders: Vec<String>,
     #[serde(default)]
     pub targets: Vec<Target>,
+    #[serde(default)]
+    pub capacity: bool,
+    #[serde(default)]
+    pub shipping: bool,
     pub options: Option<Vec<String>>,
     pub selected: Vec<String>,
     pub quote: Option<Quote>,
 }
 
 impl View {
-    pub(crate) fn linked_picker(&self) -> Option<&str> {
-        let mut matches = self.targets.iter().filter(|t| t.effect == "options");
-        let first = matches.next()?;
-        (matches.next().is_none()
-            && self.consistent(&first.name)
-            && permitted_label(&first.name, &self.expanders))
-        .then_some(first.name.as_str())
+    /// A positive declaration must belong to the exact node in this observation.
+    /// Identical labels can be disambiguated by a unique, independently bound region.
+    fn disclosure(&self) -> Result<&Target> {
+        if self.shipping
+            || self.capacity
+            || self.options.is_some()
+            || self.targets.iter().any(|t| {
+                !matches!(
+                    t.effect.as_str(),
+                    "options" | "capacity" | "other" | "unknown"
+                )
+            })
+        {
+            return Err("inconsistent disclosure");
+        }
+        if self.targets.is_empty()
+            || self.targets.len() != self.expanders.len()
+            || self.targets.iter().zip(&self.expanders).any(|(t, name)| {
+                &t.name != name
+                    || t.handle.is_empty()
+                    || self.targets.iter().filter(|v| v.handle == t.handle).count() != 1
+            })
+        {
+            return Err("missing disclosure evidence");
+        }
+        let mut possible = self
+            .targets
+            .iter()
+            .filter(|t| matches!(t.effect.as_str(), "options" | "capacity"));
+        let first = possible.next().ok_or_else(|| {
+            if self.targets.iter().all(|t| t.effect == "other") {
+                "missing disclosure capability"
+            } else {
+                "missing disclosure evidence"
+            }
+        })?;
+        if possible.next().is_some()
+            || self
+                .targets
+                .iter()
+                .any(|t| t.effect == "unknown" && t.name == first.name)
+        {
+            return Err("ambiguous control");
+        }
+        if !safe_label(&first.name)
+            || [
+                "配送",
+                "运费",
+                "付款",
+                "支付",
+                "删除",
+                "下单",
+                "提交",
+                "购买",
+                "发送",
+                "确认订单",
+            ]
+            .iter()
+            .any(|term| first.name.contains(term))
+        {
+            return Err("choice outside read-only policy");
+        }
+        Ok(first)
     }
 
-    fn consistent(&self, name: &str) -> bool {
-        if self.targets.is_empty() {
-            return true;
-        }
-        let mut matching = self.targets.iter().filter(|t| t.name == name);
-        let Some(item) = matching.next() else {
-            return false;
-        };
-        matching.next().is_none()
-            && (item.effect == "options"
-                || (item.effect == "unknown"
-                    && !self.targets.iter().any(|t| t.effect == "options")))
+    pub(crate) fn linked_target(&self) -> Option<&Target> {
+        self.disclosure().ok()
+    }
+
+    pub(crate) fn linked_picker(&self) -> Option<&str> {
+        self.linked_target().map(|t| t.name.as_str())
     }
 }
 
@@ -177,31 +239,10 @@ fn unique<'a>(nodes: &'a [Control], target: (&str, &str)) -> Result<&'a str> {
     Ok(&first.id)
 }
 
-fn picker<'a>(host: &mut impl Host, nodes: &'a [Control]) -> Result<&'a str> {
-    let names: Vec<_> = nodes
-        .iter()
-        .filter(|n| n.role == "button" && !n.name.is_empty())
-        .map(|n| n.name.as_str())
-        .collect();
-    // Even a bad model choice can never cause arbitrary navigation or a write.
-    let label = match names.as_slice() {
-        [] => return Err("no picker candidates"),
-        [one] => *one,
-        _ => {
-            let index = host.choose("切换当前商品的规格或版本", &names)?;
-            *names.get(index).ok_or("invalid choice")?
-        }
-    };
-    Ok(label)
-}
-
-// A prediction is not permission. The host identifies the visible read-only
-// disclosure buttons in the local product panel, separately from the AX list.
-fn permitted_label(label: &str, expanders: &[String]) -> bool {
-    !label.is_empty()
+fn safe_label(label: &str) -> bool {
+    !label.trim().is_empty()
         && label.chars().count() <= 32
         && label.chars().all(|c| c.is_alphabetic() || c == ' ')
-        && expanders.iter().filter(|name| *name == label).count() == 1
 }
 
 struct Walk<'a> {
@@ -215,7 +256,7 @@ struct Walk<'a> {
 
 impl Walk<'_> {
     /// Match the current object's controls anew. Never retry a dispatched action.
-    fn perform(&mut self, host: &mut impl Host, step: Step, detail: Option<&View>) -> Result<()> {
+    fn perform(&mut self, host: &mut impl Host, step: Step, detail: Option<&Target>) -> Result<()> {
         let nodes = host.controls()?;
         self.dispatch(host, step, detail, &nodes)
     }
@@ -251,42 +292,50 @@ impl Walk<'_> {
         &mut self,
         host: &mut impl Host,
         step: Step,
-        detail: Option<&View>,
+        detail: Option<&Target>,
         nodes: &[Control],
     ) -> Result<()> {
-        let expanders = detail.map(|d| d.expanders.as_slice()).unwrap_or_default();
-        let cache_hit = self.prior.is_some_and(|p| {
-            p.steps.get(self.steps.len()) == Some(&step)
-                && (step != Step::OpenOptions || permitted_label(&p.picker, expanders))
-                && unique(nodes, step.locator(self.job, &p.picker)).is_ok()
-        });
-        if cache_hit {
-            self.hits += 1;
-        } else if self.prior.take().is_some() {
-            // An invalid prefix also invalidates its remaining steps.
-            self.drift = Some(self.steps.len());
-        }
-        if step == Step::OpenOptions {
-            let label = match self.prior {
-                Some(path) => &path.picker,
-                None => match (self.job.selection, expanders) {
-                    (Selection::Auto | Selection::Structure, [one]) => one,
-                    (Selection::Structure, _) => return Err("no unique disclosure button"),
-                    (_, []) => return Err("no permitted disclosure button"),
-                    _ => picker(host, nodes)?,
-                },
-            };
-            if !permitted_label(label, expanders) {
-                return Err("choice outside read-only policy");
-            }
-            if !detail.is_some_and(|d| d.consistent(label)) {
+        let id = if let Some(target) = detail {
+            let node = nodes
+                .iter()
+                .find(|n| n.id == target.handle)
+                .ok_or("stale binding")?;
+            if step != Step::OpenOptions
+                || node.role != "button"
+                || node.name != target.name
+                || node.step != Some(step)
+            {
                 return Err("inconsistent disclosure");
             }
-            self.picker = label.to_owned();
+            self.picker.clone_from(&target.name);
+            node.id.as_str()
+        } else {
+            unique(nodes, step.locator(self.job, &self.picker))?
+        };
+        if id.is_empty()
+            || nodes.iter().filter(|n| n.id == id).count() != 1
+            || !nodes.iter().any(|n| n.id == id && n.step == Some(step))
+        {
+            return Err("stale binding");
         }
-        let id = unique(nodes, step.locator(self.job, &self.picker))?;
+        let cache_hit = self.prior.is_some_and(|p| {
+            p.steps.get(self.steps.len()) == Some(&step)
+                && (step != Step::OpenOptions || p.picker == self.picker)
+        });
+        if !cache_hit && self.prior.take().is_some() {
+            self.drift = Some(self.steps.len());
+        }
+        // A model can decline a filtered candidate. It cannot create a new binding.
+        if step == Step::OpenOptions
+            && !cache_hit
+            && self.job.selection == Selection::Model
+            && host.choose("切换当前商品的规格或版本", &[&self.picker])? != 0
+        {
+            return Err("invalid choice");
+        }
         let text = (step == Step::FillModel).then_some(self.job.model.as_str());
         host.act(id, step, text)?;
+        self.hits += usize::from(cache_hit);
         self.steps.push(step);
         Ok(())
     }
@@ -347,6 +396,17 @@ fn lookup_inner(
     // Resolve persisted paths only after checking the current product and origin.
     let mut session = session;
     let recalled = session.as_deref_mut().and_then(|s| s.resolve(&detail));
+    let target = detail.disclosure()?;
+    if let Some(s) = session.as_deref_mut() {
+        s.guard(&detail, target)?;
+        if s.needs_choice() && host.choose("切换当前商品的规格或版本", &[&target.name])? != 0
+        {
+            return Err("invalid choice");
+        }
+    }
+    if job.selection == Selection::Structure && detail.expanders.len() != 1 {
+        return Err("no unique disclosure button");
+    }
     let mut recalled = recalled;
     if let Some(path) = recalled.as_mut() {
         path.steps.retain(|s| *s != Step::NextPage);
@@ -357,7 +417,7 @@ fn lookup_inner(
         walk.prior = Some(path);
     }
     let at = walk.steps.len();
-    let opening = walk.perform(host, OpenOptions, Some(&detail));
+    let opening = walk.perform(host, OpenOptions, Some(target));
     if walk.drift == Some(at) {
         if let Some(s) = session {
             s.missed();
@@ -366,12 +426,24 @@ fn lookup_inner(
     opening?;
     let mut view = host.view()?;
     job.check(&view, Some(&url))?;
-    if view.options.is_none() {
+    if view.shipping
+        || (view.capacity && target.effect != "capacity")
+        || (view.options.is_some() && target.effect != "options")
+    {
+        return Err("wrong disclosure effect");
+    }
+    if target.effect == "capacity" {
+        if !view.capacity {
+            return Err("outcome unknown");
+        }
         walk.perform(host, ChooseCapacity, None)?;
         view = host.view()?;
         job.check(&view, Some(&url))?;
+        if view.shipping || view.capacity {
+            return Err("wrong disclosure effect");
+        }
     }
-    let options = view.options.ok_or("hidden options")?;
+    let options = view.options.ok_or("outcome unknown")?;
     if options.is_empty()
         || options
             .iter()
@@ -384,6 +456,9 @@ fn lookup_inner(
         walk.perform(host, SelectSpec, None)?;
         let final_view = host.view()?;
         job.check(&final_view, Some(&url))?;
+        if final_view.shipping || final_view.capacity {
+            return Err("wrong disclosure effect");
+        }
         let q = final_view.quote.ok_or("quote not ready")?;
         if final_view.selected != [job.spec.as_str()]
             || q.spec != job.spec

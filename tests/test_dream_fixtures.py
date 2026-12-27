@@ -3,10 +3,10 @@ import re
 import unittest
 
 from benchmarks.shops.grade import grade
-from benchmarks.shops.observe import validate
+from benchmarks.shops.observe import expected_trace, validate
 from benchmarks.shops.pages import detail
 from benchmarks.shops.scenario import DREAM_TEST, DREAM_TRAIN, build, dream_fixture
-from tests.test_shop_diagnostics import observations
+from tests.test_shop_diagnostics import observations, requests
 from tests.test_shop_scenario import ORIGINS, target, trial
 
 
@@ -65,17 +65,23 @@ class DreamFixtureTests(unittest.TestCase):
                         self.assertNotIn(private, page)
 
                     probes = observations(fixture)
-                    probes["a"].update(picker=labels[0], labels=visible, clicks=labels[:1], buttons=visible)
-                    self.assertEqual(validate(fixture, probes, [], probes), [])
+                    probes["a"].update(picker=labels[0], labels=visible, clicks=labels[:1], buttons=visible,
+                                       trace=expected_trace(labels[0], fixture.spec))
+                    self.assertEqual(validate(fixture, probes, requests(fixture), probes), [])
 
     def test_success_requires_one_correct_click_and_both_label_orders_to_match(self):
         fixture = dream_fixture(101, "collision")
         good = observations(fixture)
         labels = ["配送规格", "更换规格"]
-        good["a"].update(picker="更换规格", labels=labels, buttons=labels, clicks=["更换规格"])
+        trace = expected_trace("更换规格", fixture.spec)
+        good["a"].update(picker="更换规格", labels=labels, buttons=labels, clicks=["更换规格"], trace=trace)
+        self.assertEqual(validate(fixture, good, requests(fixture), good), [])
         for change in (dict(labels=labels[::-1]), dict(buttons=labels[::-1]), dict(picker="配送规格"),
                        dict(labels=["更换规格"]), dict(clicks=None), dict(clicks=[]),
+                       dict(trace=[]), dict(trace=trace[:1]), dict(trace=trace[::-1]),
+                       dict(trace=[dict(trace[0], after="shipping"), trace[1]]),
+                       dict(trace=[dict(trace[0], control="delivery"), trace[1]]),
                        dict(clicks=["配送规格"]), dict(clicks=labels), dict(clicks=["更换规格"] * 2)):
             with self.subTest(change=change):
                 bad = {"a": {**good["a"], **change}}
-                self.assertTrue(validate(fixture, bad, [], good))
+                self.assertTrue(validate(fixture, bad, requests(fixture), good))

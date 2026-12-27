@@ -169,6 +169,7 @@ fn revocation_is_immediate_and_republication_needs_two_new_matching_subjects() {
     let site = scope("https://a.test");
     train(&store, &site, true);
     let old = pointer(&store, &site, "reviews");
+    let quote = pointer(&store, &site, "quote");
     assert_eq!(store.manage("dream", &site).unwrap()["changed"], false);
     assert!(store.resolve(&site, &old).is_ok());
     for (field, other) in [
@@ -190,16 +191,36 @@ fn revocation_is_immediate_and_republication_needs_two_new_matching_subjects() {
     }
     record(&store, observation(&site, "Secret X3", false));
     assert!(store.resolve(&site, &old).is_err());
+    let current = store.resolve(&site, &quote).unwrap();
+    assert!(!current["observed"]["same_screen"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("reviews")));
     store.manage("dream", &site).unwrap();
-    assert_eq!(store.manage("catalog", &site).unwrap()["sites"], json!([]));
+    let catalog = store.manage("catalog", &site).unwrap();
+    let caps = catalog["sites"][0]["capabilities"].as_array().unwrap();
+    assert_eq!(caps.len(), 1);
+    assert_eq!(caps[0]["role"], "quote");
+    assert_eq!(caps[0]["pointer"], quote);
+    record(&store, observation(&site, "Secret X3", false));
+    store.manage("dream", &site).unwrap();
+    assert_eq!(
+        store.manage("catalog", &site).unwrap()["sites"][0]["capabilities"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
     record(&store, observation(&site, "Secret X4", false));
     store.manage("dream", &site).unwrap();
     let new = pointer(&store, &site, "specs");
     assert_eq!(
         store.resolve(&site, &new).unwrap()["sources"],
-        json!([3, 4])
+        json!([3, 4, 5])
     );
+    assert!(store.resolve(&site, &quote).is_ok());
     store.manage("disable", &site).unwrap();
+    assert!(store.resolve(&site, &quote).is_err());
     assert!(store.resolve(&site, &new).is_err());
     assert!(store
         .observe(from_value(observation(&site, "Secret X5", false)).unwrap())
@@ -342,4 +363,67 @@ fn planner_never_inflates_sources_or_ignores_unknown_fields() {
     let forged = json!({"scope":site,"allowed_origins":origins,
         "task":{"product":"R3","requirements":[{"type":"quote","url":"https://elsewhere.test"}]}});
     assert!(from_value::<pagereflex::memory::PlanRequest>(forged).is_err());
+}
+
+#[test]
+fn republished_role_replaces_its_relationships_without_resetting_quote() {
+    let db = Db::new();
+    let store = db.open();
+    let a = scope("https://a.test");
+    let b = scope("https://b.test");
+    train(&store, &a, true);
+    train(&store, &b, false);
+    let relation = |from: &str, to: &str| {
+        store.manage("catalog", &a).unwrap()["relations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["from"]["role"] == from && r["to"]["role"] == to)
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
+    let quote = relation("quote", "quote");
+    let reviews = relation("reviews", "specs");
+    assert_eq!(reviews["from"]["pointer"], pointer(&store, &a, "reviews"));
+    assert!(reviews["revision"].is_string());
+    record(&store, observation(&a, "Secret X3", false));
+    assert!(relation("reviews", "specs").is_null());
+    assert_eq!(relation("quote", "quote"), quote);
+    for name in ["Secret X4", "Secret X4", "Secret X5"] {
+        record(&store, observation(&a, name, true));
+        store.manage("dream", &a).unwrap();
+        if name == "Secret X4" {
+            assert!(relation("reviews", "specs").is_null());
+        }
+        assert_eq!(relation("quote", "quote"), quote);
+    }
+    let repaired = relation("reviews", "specs");
+    assert_ne!(repaired["revision"], reviews["revision"]);
+    assert_eq!(repaired["to"], reviews["to"]);
+    assert_eq!(repaired["from"]["pointer"], pointer(&store, &a, "reviews"));
+    assert!(store
+        .resolve(&a, reviews["from"]["pointer"].as_str().unwrap())
+        .is_err());
+}
+
+#[test]
+fn failed_visits_can_age_out_independent_support_without_republishing() {
+    let db = Db::new();
+    let store = db.open();
+    let a = scope("https://a.test");
+    let b = scope("https://b.test");
+    train(&store, &a, true);
+    train(&store, &b, false);
+    let previous = pointer(&store, &a, "reviews");
+    let survivor = pointer(&store, &b, "specs");
+    let mut rejected = observation(&a, "Secret X3", true);
+    rejected["verified"] = json!(false);
+    for _ in 0..63 {
+        record(&store, rejected.clone());
+    }
+    assert!(store.resolve(&a, &previous).is_err());
+    assert!(store.resolve(&b, &survivor).is_ok());
+    assert_eq!(store.manage("catalog", &a).unwrap()["relations"], json!([]));
+    store.manage("dream", &a).unwrap();
+    assert_eq!(store.manage("wiki", &a).unwrap()["pages"], json!([]));
 }

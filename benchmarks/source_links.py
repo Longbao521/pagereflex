@@ -10,6 +10,7 @@ import tempfile
 from time import monotonic
 
 from .shops.memory import Memory
+from .shops.planner import model_defaults
 from .shops.portals import Portals
 from .shops.routing import CASES, GOALS, fetch, required, train
 from .shops.routing_report import _compare, _score, _totals
@@ -17,8 +18,7 @@ from .shops.source_agent import SourcePlanner, context
 
 
 def measure(shops, browser, memory, scopes, case, linked):
-    planner = SourcePlanner(os.environ["LLAMA_BASE_URL"] + "/chat/completions",
-                            os.environ["LLAMA_MODEL"])
+    planner = SourcePlanner(*model_defaults())
     start = monotonic()
     ctx = context(memory, scopes, "index", include_relations=linked)
     selected = planner.plan(GOALS[case], ctx, memory)
@@ -57,6 +57,10 @@ def run(browser, root):
 
 def main():
     from playwright.sync_api import sync_playwright
+    try:
+        SourcePlanner(*model_defaults())
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from None
     with sync_playwright() as pw, tempfile.TemporaryDirectory(prefix="pr-links-") as folder:
         browser = pw.chromium.launch(headless=True, executable_path=os.getenv("PAGEREFLEX_CHROMIUM"),
                                      args=["--disable-gpu"])
