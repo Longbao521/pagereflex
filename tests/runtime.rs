@@ -27,7 +27,7 @@ impl Shop {
                 "quote":{"price":2999, "sku":format!("{model}-256"), "version":"fresh", "spec":"256 GB"}
             }),
             picker: "选择规格",
-            choice: 1,
+            choice: 0,
             calls: 0,
             actions: vec![],
             duplicate: false,
@@ -72,7 +72,15 @@ impl Host for Shop {
                 nodes.push(json!({"ref":"delivery","role":"button","name":"查看配送"}));
             }
         }
-        nodes.push(json!({"ref":self.current_ref(),"role":role,"name":name}));
+        let step = match self.actions.len() {
+            0 => Step::FillModel,
+            1 => Step::Search,
+            2 => Step::OpenModel,
+            3 => Step::OpenOptions,
+            4 if self.extra => Step::ChooseCapacity,
+            _ => Step::SelectSpec,
+        };
+        nodes.push(json!({"ref":self.current_ref(),"role":role,"name":name,"step":step}));
         if self.duplicate && self.actions.len() == 2 {
             nodes.push(json!({"ref":"duplicate","role":role,"name":name}));
         }
@@ -90,11 +98,7 @@ impl Host for Shop {
     }
 
     fn choose(&mut self, _goal: &str, choices: &[&str]) -> Result<usize> {
-        if self.detail.get("expanders").is_some() {
-            assert_eq!(choices, ["立即付款", "查看配送", self.picker]);
-        } else {
-            assert_eq!(choices, ["立即付款", self.picker]);
-        }
+        assert_eq!(choices, [self.picker]);
         self.calls += 1;
         Ok(self.choice)
     }
@@ -106,11 +110,48 @@ impl Host for Shop {
             .get("expanders")
             .cloned()
             .unwrap_or_else(|| json!([self.picker]));
+        if self.actions.len() == 3 {
+            if view.get("targets").is_none() {
+                view["targets"] = Value::Array(
+                    view["expanders"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|n| {
+                            let effect = if n == self.picker {
+                                if self.extra {
+                                    "capacity"
+                                } else {
+                                    "options"
+                                }
+                            } else {
+                                "other"
+                            };
+                            json!({"name":n,"effect":effect})
+                        })
+                        .collect(),
+                );
+            }
+            for target in view["targets"].as_array_mut().unwrap() {
+                if target.get("handle").is_none() {
+                    target["handle"] = json!(if target["name"] == self.picker {
+                        self.current_ref()
+                    } else {
+                        "delivery".into()
+                    });
+                }
+            }
+        }
+        view["capacity"] = json!(self.extra && self.actions.len() == 4);
         if self.actions.len() < 4 + usize::from(self.extra) {
             view["options"] = Value::Null;
         }
         if self.actions.last() != Some(&Step::SelectSpec) {
             view["quote"] = self.detail["previous"].clone();
+        }
+        if self.actions.len() >= 4 && self.detail["wrong_effect"] == true {
+            view["shipping"] = json!(true);
+            view["options"] = Value::Null;
         }
         Ok(serde_json::from_value(view).unwrap())
     }
@@ -222,11 +263,20 @@ fn stale_or_unverified_quote_never_succeeds_on_a_cache_hit() {
 
 #[test]
 fn untrusted_choices_and_injected_steps_cannot_dispatch_writes() {
-    for choice in [0, 2] {
+    for choice in [1, 2] {
         let mut host = Shop::new("R2", Value::Null);
         host.choice = choice;
         assert!(host.run().is_err());
         assert_eq!(host.actions.len(), 3);
+    }
+    for label in ["立即付款", "确认订单", "删除全部"] {
+        let mut unsafe_button = Shop::new("R2", Value::Null);
+        unsafe_button.picker = label;
+        assert_eq!(
+            unsafe_button.run().unwrap_err(),
+            "choice outside read-only policy"
+        );
+        assert_eq!((unsafe_button.actions.len(), unsafe_button.calls), (3, 0));
     }
     let mut host = Shop::new("R2", warm());
     host.job["prior"]["steps"][3] = json!("pay");
@@ -245,7 +295,7 @@ fn unseen_labels_are_learned_and_are_not_permissions() {
     assert_eq!(next.calls, 0);
     path["picker"] = json!("立即付款");
     let mut poisoned = Shop::new("R3", path);
-    poisoned.choice = 0;
+    poisoned.choice = 1;
     assert!(poisoned.run().is_err());
     assert_eq!(poisoned.actions.len(), 3);
 }
@@ -277,9 +327,9 @@ fn default_uses_structure_then_reuses_a_verified_label_among_siblings() {
     two.actions.clear();
     two.job["selection"] = json!("auto");
     two.job["prior"] = Value::Null;
-    two.choice = 2;
+    two.choice = 0;
     assert_eq!(two.run().unwrap().mode, "explored");
-    assert_eq!(two.calls, 1);
+    assert_eq!(two.calls, 0);
 }
 
 #[test]
@@ -335,7 +385,7 @@ mod persistent {
         s.picker = picker;
         if ambiguous {
             s.detail["expanders"] = json!(["查看配送", picker]);
-            s.choice = 2;
+            s.choice = 0;
         }
         s
     }
@@ -367,21 +417,22 @@ mod persistent {
             1
         );
         let mut newer = shop("R5", "更换规格", true);
-        assert_eq!(db.visit(&mut newer, Policy::Exact, true), Ok("exact"));
+        assert_eq!(db.visit(&mut newer, Policy::Exact, true), Ok("structure"));
         assert_eq!(newer.calls, 0);
         let mut wrong = shop("R6", "修改规格", true);
+        wrong.detail["wrong_effect"] = json!(true);
         let before = db.manage("inspect", &wrong);
         assert_eq!(
-            db.visit(&mut wrong, Policy::Dream, false),
-            Err("host rejected evidence")
+            db.visit(&mut wrong, Policy::Dream, true),
+            Err("wrong disclosure effect")
         );
         let after = db.manage("dream", &wrong);
         assert_eq!(after["status"], "quarantined");
         assert_eq!(after["book"]["versions"], before["versions"]);
         assert_eq!(after["book"]["traces"], before["traces"]);
         let mut next = shop("R7", "改选规格", true);
-        assert_eq!(db.visit(&mut next, Policy::Dream, true), Ok("model"));
-        assert_eq!(next.calls, 1);
+        assert_eq!(db.visit(&mut next, Policy::Dream, true), Ok("structure"));
+        assert_eq!(next.calls, 0);
     }
 
     #[test]
@@ -417,17 +468,18 @@ mod persistent {
         assert_eq!(before["versions"][0]["confidence"], 0.75);
         assert_eq!(before["versions"][1]["steps"][4], "choose_capacity");
         let mut bad = shop("R4", "选择规格", true);
+        bad.extra = true;
         bad.detail["quote"]["price"] = json!(0);
         assert_eq!(
             db.visit(&mut bad, Policy::Exact, true),
             Err("unverified quote")
         );
         let after = db.manage("inspect", &bad);
-        assert_eq!(after["versions"][1]["status"], "quarantined");
+        assert_eq!(after["versions"][1]["status"], "suspect");
         assert_eq!(after["versions"][1]["confidence"], 0.5);
         assert_eq!(db.manage("catalog", &bad)["sites"], json!([]));
         let mut next = shop("R5", "选择规格", true);
-        assert_eq!(db.visit(&mut next, Policy::Exact, true), Ok("model"));
+        assert_eq!(db.visit(&mut next, Policy::Exact, true), Ok("structure"));
         assert_eq!(db.manage("inspect", &bad)["versions"][2]["id"], 3);
     }
 
@@ -440,12 +492,12 @@ mod persistent {
             let mut other = shop("R2", "选择规格", true);
             other.job["scope"][key] = json!("different");
             assert_eq!(db.manage("catalog", &other)["sites"], json!([]));
-            assert_eq!(db.visit(&mut other, Policy::Exact, true), Ok("model"));
+            assert_eq!(db.visit(&mut other, Policy::Exact, true), Ok("structure"));
         }
         let mut b = shop("R2", "选择规格", true);
         b.job["scope"]["origin"] = json!("https://shop-b.test");
         b.detail["url"] = json!("https://shop-b.test/product/R2");
-        assert_eq!(db.visit(&mut b, Policy::Exact, true), Ok("model"));
+        assert_eq!(db.visit(&mut b, Policy::Exact, true), Ok("structure"));
         let catalog = db.manage("catalog", &a);
         assert_eq!(catalog["sites"].as_array().unwrap().len(), 2);
         assert_eq!(catalog["relations"][0]["type"], "alternative_sources");
@@ -453,12 +505,16 @@ mod persistent {
         assert_eq!(db.manage("catalog", &b)["relations"], json!([]));
         assert_eq!(
             db.visit(&mut shop("R2", "选择规格", true), Policy::Dream, true),
-            Ok("model")
+            Ok("structure")
         );
         assert_eq!(db.manage("inspect", &a)["traces"], 1);
         db.manage("enable", &a);
         assert_eq!(
             db.visit(&mut shop("R3", "选择规格", true), Policy::Exact, true),
+            Ok("structure")
+        );
+        assert_eq!(
+            db.visit(&mut shop("R4", "选择规格", true), Policy::Exact, true),
             Ok("exact")
         );
         let bytes = fs::read(&db.0).unwrap();
@@ -525,7 +581,7 @@ mod persistent {
         );
         assert_eq!(
             db.manage("inspect", &unavailable)["versions"][0]["status"],
-            "quarantined"
+            "suspect"
         );
     }
 
@@ -537,7 +593,10 @@ mod persistent {
         db.manage("dream", &alternative);
         // The visible panel still reports the old alias but the AX action list has changed.
         alternative.detail["expanders"] = json!(["查看规格", "切换版本"]);
-        assert_eq!(db.visit(&mut alternative, Policy::Dream, true), Ok("model"));
+        assert_eq!(
+            db.visit(&mut alternative, Policy::Dream, true),
+            Ok("structure")
+        );
         let after = db.manage("inspect", &alternative);
         assert_eq!(after["generalization"]["status"], "quarantined");
         assert_eq!(after["generalization"]["hits"], 0);
@@ -550,7 +609,10 @@ mod persistent {
         let mut ambiguous = shop("R4", "更换规格", true);
         db.manage("dream", &ambiguous);
         ambiguous.detail["expanders"] = json!(["配送规格", "更换规格"]);
-        assert_eq!(db.visit(&mut ambiguous, Policy::Dream, true), Ok("model"));
+        assert_eq!(
+            db.visit(&mut ambiguous, Policy::Dream, true),
+            Ok("structure")
+        );
         assert_eq!(db.manage("dream", &ambiguous)["status"], "quarantined");
     }
 
@@ -601,7 +663,7 @@ mod persistent {
             store.inject(&scope, &missing).unwrap(),
             json!({"groups":[]})
         );
-        assert_eq!(db.visit(&mut s, Policy::Exact, true), Ok("exact"));
+        assert_eq!(db.visit(&mut s, Policy::Exact, true), Ok("structure"));
         assert_eq!(s.detail["received"], index);
         let receipt = db.manage("injections", &s);
         assert_eq!(
@@ -696,21 +758,41 @@ mod persistent {
         db.visit(&mut linked("R3"), Policy::Exact, true).unwrap();
         db.manage("dream", &s);
         assert_eq!(db.manage("wiki", &s)["effect_ready"], true);
+        s.detail["wrong_effect"] = json!(true);
         assert_eq!(
-            db.visit(&mut s, Policy::Wiki, false),
-            Err("host rejected evidence")
+            db.visit(&mut s, Policy::Wiki, true),
+            Err("wrong disclosure effect")
         );
+        assert_eq!(s.actions.last(), Some(&Step::OpenOptions));
         assert_eq!(s.calls, 0);
         db.manage("dream", &s);
-        assert_eq!(db.manage("wiki", &s)["pages"], json!([]));
+        let wiki = db.manage("wiki", &s);
+        let mut roles: Vec<_> = wiki["pages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["role"].as_str().unwrap())
+            .collect();
+        roles.sort();
+        assert_eq!(roles, ["detail", "results", "search"]);
+        assert_eq!(wiki["effect_ready"], false);
         assert_eq!(
             db.manage("inspect", &s)["versions"][0]["status"],
             "quarantined"
         );
-        assert_eq!(
-            db.visit(&mut linked("R5"), Policy::Exact, true),
-            Ok("model")
-        );
+        for policy in [
+            Policy::Exact,
+            Policy::Wiki,
+            Policy::Effect,
+            Policy::Off,
+            Policy::Dream,
+            Policy::Lexical,
+        ] {
+            let mut retry = linked("R5");
+            assert_eq!(db.visit(&mut retry, policy, true), Err("blocked binding"));
+            assert_eq!(retry.actions.last(), Some(&Step::OpenModel));
+            assert_eq!(retry.calls, 0);
+        }
     }
 
     #[test]
@@ -718,16 +800,21 @@ mod persistent {
         let db = Db::new();
         let mut s = linked("R1");
         s.choice = 1;
-        assert_eq!(
-            db.visit(&mut s, Policy::Exact, true),
-            Err("inconsistent disclosure")
-        );
-        assert_eq!(s.actions.last(), Some(&Step::OpenModel));
+        assert_eq!(db.visit(&mut s, Policy::Exact, true), Ok("structure"));
+        assert_eq!(s.calls, 0);
         let mut two = linked("R2");
         two.extra = true;
         two.detail["targets"][1]["effect"] = json!("unknown");
-        db.visit(&mut two, Policy::Exact, true).unwrap();
-        assert!(two.actions.contains(&Step::ChooseCapacity));
+        assert_eq!(
+            db.visit(&mut two, Policy::Exact, true),
+            Err("missing disclosure evidence")
+        );
+        assert_eq!(two.actions.last(), Some(&Step::OpenModel));
+        let mut valid = linked("R3");
+        valid.extra = true;
+        valid.detail["targets"][1]["effect"] = json!("capacity");
+        db.visit(&mut valid, Policy::Exact, true).unwrap();
+        assert!(valid.actions.contains(&Step::ChooseCapacity));
     }
 
     #[test]
@@ -748,7 +835,7 @@ mod persistent {
         assert_eq!(db.manage("wiki", &s)["pages"], json!([]));
         assert_eq!(
             db.visit(&mut shop("R3", "选择规格", true), Policy::Exact, true),
-            Ok("model")
+            Ok("structure")
         );
     }
 }
@@ -763,10 +850,10 @@ fn pagination_stops_on_repeated_results_or_budget() {
         fn controls(&mut self) -> Result<Vec<Control>> {
             let other = if self.repeat { 0 } else { self.next };
             Ok(serde_json::from_value(json!([
-               {"ref":"fill","role":"searchbox","name":"搜索商品"},
-               {"ref":"search","role":"button","name":"搜索"},
-               {"ref":"different","role":"link","name":format!("decoy-{other}")},
-               {"ref":"more","role":"button","name":"下一页"}
+               {"ref":"fill","step":"fill_model","role":"searchbox","name":"搜索商品"},
+               {"ref":"search","step":"search","role":"button","name":"搜索"},
+               {"ref":"different","step":"open_model","role":"link","name":format!("decoy-{other}")},
+               {"ref":"more","step":"next_page","role":"button","name":"下一页"}
             ]))
             .unwrap())
         }

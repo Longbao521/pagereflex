@@ -66,6 +66,8 @@ def run(pw, args):
         if not injected[-1]["acknowledged"] or injected[-1]["index"] != index:
             raise RuntimeError("context receipt mismatch")
         latest = read("evidence", run=notes[-1]["run"])
+        if latest["evidence"].get("action_driver") != "cdp":
+            raise RuntimeError("unproven action driver")
         card = next(p for p in wiki["pages"] if p["role"] == "pagination")
         if latest["id"] not in card["sources"] or latest["evidence"]["outcome"] != "verified":
             raise RuntimeError("missing evidence")

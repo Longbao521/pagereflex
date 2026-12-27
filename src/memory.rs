@@ -1,8 +1,7 @@
 //! Bounded local memory for public, read-only lookups. No transaction is held
 //! while the browser is active. A concurrent edit invalidates the write lease.
 use super::{
-    dream, lookup_inner, permitted_label, Host, Job, Outcome, Recipe, Result, Scope, Selection,
-    Step,
+    dream, lookup_inner, safe_label, Host, Job, Outcome, Recipe, Result, Scope, Selection, Step,
 };
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -15,8 +14,13 @@ use std::{
 
 mod coverage;
 mod knowledge;
+mod lifecycle;
+#[cfg(test)]
+mod tests;
 pub use coverage::PlanRequest;
 pub use knowledge::{Observation, Query};
+use lifecycle::{Attempt, Binding, Counterexample};
+use std::collections::BTreeSet;
 
 fn now() -> u64 {
     SystemTime::now()
@@ -48,14 +52,31 @@ struct Version {
     verified: u64,
     last_verified: u64,
     failures: u64,
+    #[serde(default)]
+    independent_subjects: usize,
+    #[serde(default)]
+    replaces: Option<u64>,
+    #[serde(default)]
+    reason: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 enum Status {
+    Candidate,
     Active,
+    Suspect,
     Quarantined,
     Superseded,
+}
+
+impl Status {
+    fn usable(self) -> bool {
+        matches!(self, Self::Active | Self::Candidate)
+    }
+    fn live(self) -> bool {
+        self.usable() || self == Self::Suspect
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -71,6 +92,14 @@ struct Trace {
 
 #[derive(Serialize, Deserialize)]
 struct Generalization {
+    #[serde(default)]
+    revision: u64,
+    #[serde(default)]
+    replaces: Option<u64>,
+    #[serde(default)]
+    dependencies: BTreeSet<u64>,
+    #[serde(default)]
+    sources: Vec<u64>,
     rule: dream::Rule,
     steps: Vec<Step>,
     hits: u64,
@@ -79,6 +108,18 @@ struct Generalization {
 
 #[derive(Default, Serialize, Deserialize)]
 struct Book {
+    #[serde(default)]
+    schema: u8,
+    #[serde(default)]
+    generation: String,
+    #[serde(default)]
+    rule_serial: u64,
+    #[serde(default)]
+    relearn_after: u64,
+    #[serde(default)]
+    counterexamples: Vec<Counterexample>,
+    #[serde(default)]
+    block_overflow: bool,
     disabled: bool,
     serial: u64,
     versions: Vec<Version>,
@@ -86,8 +127,6 @@ struct Book {
     learned: Option<Generalization>,
     #[serde(default)]
     history: knowledge::History,
-    #[serde(default)]
-    effect_blocked: bool,
 }
 
 impl Scope {
@@ -138,6 +177,12 @@ impl Book {
             .iter()
             .map(|v| {
                 let mut row = json!(v);
+                row["sources"] = json!(self
+                    .traces
+                    .iter()
+                    .filter(|t| t.version == v.id && !t.inferred)
+                    .filter_map(|t| t.run)
+                    .collect::<Vec<_>>());
                 // Laplace-smoothed empirical verification rate, not model confidence.
                 row["confidence"] = json!(
                     (v.verified as f64 + 1.0) / (v.verified as f64 + v.failures as f64 + 2.0)
@@ -145,118 +190,17 @@ impl Book {
                 row
             })
             .collect();
-        json!({"disabled":self.disabled,"versions":versions,
+        json!({"schema":self.schema,"disabled":self.disabled,"versions":versions,
+               "counterexamples":self.counterexamples,"block_overflow":self.block_overflow,
                "traces":self.traces.len(),"generalization":self.learned})
     }
 
-    fn active(&self) -> impl Iterator<Item = &Version> {
-        self.versions
-            .iter()
-            .filter(|v| v.status == Status::Active && !self.disabled)
-    }
-
-    fn remember(
-        &mut self,
-        recipe: &Recipe,
-        subject: String,
-        alternatives: Vec<String>,
-        inferred: bool,
-    ) {
-        let now = now();
-        // Pagination is a guarded loop, never a fixed sequence of N clicks.
-        let steps: Vec<_> = recipe
-            .steps
-            .iter()
-            .copied()
-            .filter(|s| *s != Step::NextPage)
-            .collect();
-        let mut id = None;
-        for v in &mut self.versions {
-            if v.status == Status::Active && v.picker == recipe.picker {
-                if v.steps == steps {
-                    v.verified += 1;
-                    v.last_verified = now;
-                    id = Some(v.id);
-                } else {
-                    v.status = Status::Superseded;
-                    self.history.withdraw();
-                }
-            }
-        }
-        let version = id.unwrap_or_else(|| {
-            self.serial += 1;
-            self.versions.push(Version {
-                id: self.serial,
-                picker: recipe.picker.clone(),
-                steps,
-                status: Status::Active,
-                verified: 1,
-                failures: 0,
-                last_verified: now,
-            });
-            if self.versions.len() > LIMIT {
-                self.versions.remove(0);
-                self.history.withdraw();
-            }
-            self.serial
-        });
-        self.traces.push(Trace {
-            run: Some(self.history.next_id()),
-            version,
-            subject,
-            alternatives,
-            inferred,
-        });
-    }
-
-    fn compile(&mut self) -> &'static str {
-        if self.disabled {
-            return "disabled";
-        }
-        if self
-            .learned
-            .as_ref()
-            .is_some_and(|r| r.status == Status::Quarantined)
-        {
-            return "quarantined";
-        }
-        let mut examples = vec![];
-        let mut path: Option<&Vec<Step>> = None;
-        // Never let a prediction count as an independent validation of its own pattern.
-        for trace in self.traces.iter().filter(|t| !t.inferred) {
-            if let Some(v) = self
-                .versions
-                .iter()
-                .find(|v| v.id == trace.version && v.status == Status::Active)
-            {
-                if path.is_some_and(|p| p != &v.steps) {
-                    self.learned = None;
-                    return "mixed_paths";
-                }
-                path = Some(&v.steps);
-                examples.push(dream::Example {
-                    subject: trace.subject.clone(),
-                    picker: v.picker.clone(),
-                    alternatives: trace.alternatives.clone(),
-                });
-            }
-        }
-        let (Some(rule), Some(steps)) = (dream::compile(&examples), path) else {
-            self.learned = None;
-            return "insufficient_or_conflicting";
-        };
-        let hits = self
-            .learned
-            .as_ref()
-            .filter(|g| g.rule == rule && &g.steps == steps)
-            .map_or(0, |g| g.hits);
-        self.learned = Some(Generalization {
-            rule,
-            steps: steps.clone(),
-            hits,
-            status: Status::Active,
-        });
-        "validated"
+    fn supported(&self) -> impl Iterator<Item = &Version> {
+        self.versions.iter().filter(|v| {
+            v.status.usable()
+                && !self.disabled
+                && self.traces.iter().any(|t| t.version == v.id && !t.inferred)
+        })
     }
 }
 
@@ -267,157 +211,191 @@ pub(crate) struct Session {
     route: &'static str,
     version: Option<u64>,
     labels: Vec<String>,
+    binding: Option<Binding>,
+    attempts: Vec<Attempt>,
+    replaced: Option<u64>,
 }
 
 impl Session {
+    fn note(&mut self, source: &str, version: Option<u64>, reason: &str) {
+        self.attempts.push(Attempt {
+            source: source.to_owned(),
+            version,
+            multiple: self.labels.len() > 1,
+            rule_revision: self
+                .book
+                .learned
+                .as_ref()
+                .filter(|_| source == "dream")
+                .map(|g| g.revision),
+            card_revision: self
+                .book
+                .history
+                .options_revision()
+                .filter(|_| source == "wiki"),
+            expected: None,
+            reason: reason.to_owned(),
+        });
+    }
+
     pub(crate) fn resolve(&mut self, view: &crate::View) -> Option<Recipe> {
-        let labels = &view.expanders;
-        self.labels = labels.to_vec();
-        self.route = if labels.len() == 1 {
-            "structure"
-        } else {
-            "model"
-        };
-        if self.book.disabled || self.policy == Policy::Off {
-            return None;
-        }
-        // Compare a host-supplied relationship alone with the same relationship
-        // gated on independent observations of the expected state transition.
-        if self.policy == Policy::Effect
-            || (self.policy == Policy::Wiki && self.book.history.ready())
-        {
-            if let Some(name) = view.linked_picker() {
-                self.route = if self.policy == Policy::Effect {
-                    "effect"
+        self.labels.clone_from(&view.expanders);
+        self.route = "structure";
+        let history = !self.book.disabled
+            && matches!(self.policy, Policy::Exact | Policy::Dream | Policy::Wiki);
+        let wiki = history && self.policy == Policy::Wiki && self.book.history.ready();
+        let mut prior = None;
+        let target = view.linked_target();
+        if history {
+            // Record rejected aliases too. A result produced after rediscovery
+            // belongs to the new path, never to the contradicted one.
+            let candidates: Vec<_> = self
+                .book
+                .versions
+                .iter()
+                .filter(|v| v.status.live() && self.labels.contains(&v.picker))
+                .map(|v| v.id)
+                .collect();
+            for id in candidates {
+                let v = self.book.versions.iter().find(|v| v.id == id)?;
+                if target.is_some_and(|t| {
+                    t.name == v.picker
+                        && (t.effect == "capacity") == v.steps.contains(&Step::ChooseCapacity)
+                }) {
+                    self.version = Some(id);
+                    if v.status == Status::Active {
+                        prior = Some(v.steps.clone());
+                    } else {
+                        self.note("exact", Some(id), "needs_independent_verification");
+                    }
                 } else {
-                    "wiki"
-                };
-                if self.route == "wiki" {
-                    self.version = self.book.active().find(|v| v.picker == name).map(|v| v.id);
+                    self.replaced = Some(id);
+                    self.note(
+                        "exact",
+                        Some(id),
+                        if target.is_some() {
+                            "binding_changed"
+                        } else {
+                            "missing_binding"
+                        },
+                    );
                 }
-                return Some(Recipe {
-                    scope: self.scope.clone(),
-                    picker: name.to_owned(),
-                    steps: vec![
-                        Step::FillModel,
-                        Step::Search,
-                        Step::OpenModel,
-                        Step::OpenOptions,
-                        Step::SelectSpec,
-                    ],
-                });
             }
         }
-        if self.policy == Policy::Lexical {
-            // A deliberately strong baseline, independent of any saved observations.
-            let mut matches = labels
+        let Some(target) = target else {
+            if wiki {
+                self.note("wiki", self.replaced, "missing_binding");
+            }
+            if history && self.policy == Policy::Dream && self.book.learned.is_some() {
+                self.note("dream", None, "missing_binding");
+            }
+            self.route = "abstain";
+            return None;
+        };
+        let name = &target.name;
+        let capacity = target.effect == "capacity";
+        self.route = if self.policy == Policy::Effect {
+            "effect"
+        } else if wiki && !capacity {
+            "wiki"
+        } else if self.policy == Policy::Lexical {
+            let mut hits = self
+                .labels
                 .iter()
                 .filter(|s| s.contains("规格") || s.contains("版本"));
-            let name = matches.next()?;
-            if matches.next().is_some() {
-                return None;
+            if hits.next() == Some(name) && hits.next().is_none() {
+                "lexical"
+            } else {
+                "structure"
             }
-            self.route = "lexical";
-            return Some(Recipe {
-                scope: self.scope.clone(),
-                picker: name.clone(),
-                steps: vec![
-                    Step::FillModel,
-                    Step::Search,
-                    Step::OpenModel,
-                    Step::OpenOptions,
-                    Step::SelectSpec,
-                ],
-            });
-        }
-        let mut matches = self
-            .book
-            .active()
-            .filter(|v| permitted_label(&v.picker, labels));
-        if let Some(v) = matches.next() {
-            if matches.next().is_some() {
-                return None;
+        } else if prior.is_some() {
+            "exact"
+        } else if history && self.policy == Policy::Dream {
+            if let Some(g) = self
+                .book
+                .learned
+                .as_ref()
+                .filter(|g| g.status == Status::Active)
+            {
+                let prediction = g.rule.resolve(&self.labels);
+                if prediction == Some(name.as_str())
+                    && g.steps.contains(&Step::ChooseCapacity) == capacity
+                {
+                    "dream"
+                } else {
+                    let contradiction = prediction.is_some();
+                    self.note("dream", None, "rule_not_applicable");
+                    if contradiction {
+                        self.book.retire_rule();
+                    }
+                    "structure"
+                }
+            } else {
+                "structure"
             }
-            self.route = "exact";
-            self.version = Some(v.id);
-            return Some(Recipe {
-                scope: self.scope.clone(),
-                picker: v.picker.clone(),
-                steps: v.steps.clone(),
-            });
-        }
-        if self.policy != Policy::Dream || labels.len() < 2 {
+        } else {
+            "structure"
+        };
+        if self.route == "structure" {
             return None;
         }
-        let g = self
-            .book
-            .learned
-            .as_ref()
-            .filter(|g| g.status == Status::Active)?;
-        let label = g.rule.resolve(labels)?;
-        if !permitted_label(label, labels) {
-            return None;
+        let mut steps = vec![
+            Step::FillModel,
+            Step::Search,
+            Step::OpenModel,
+            Step::OpenOptions,
+        ];
+        if capacity {
+            steps.push(Step::ChooseCapacity);
         }
-        self.route = "dream";
+        steps.push(Step::SelectSpec);
         Some(Recipe {
             scope: self.scope.clone(),
-            picker: label.to_owned(),
-            steps: g.steps.clone(),
+            picker: name.clone(),
+            steps: prior.unwrap_or(steps),
         })
     }
 
-    // The panel still listed this label but the fresh AX snapshot could not
-    // resolve it. Never attribute the ensuing fallback to the learned path.
-    pub(crate) fn missed(&mut self) {
-        self.quarantine();
-        self.version = None;
-        self.route = if self.labels.len() == 1 {
-            "structure"
-        } else {
-            "model"
-        };
+    /// Run unconditionally before model selection or dispatch, even for a
+    /// disabled book or a diagnostic arm that does not use positive memory.
+    pub(crate) fn guard(&mut self, _detail: &crate::View, target: &crate::Target) -> Result<()> {
+        let binding = Binding::new(&target.name, target.effect == "capacity");
+        let blocked = self.book.blocks(&binding);
+        self.binding = Some(binding);
+        self.note(
+            self.route,
+            self.version,
+            if blocked { "blocked_binding" } else { "bound" },
+        );
+        if let Some(attempt) = self.attempts.last_mut() {
+            attempt.expected = Some(target.effect.clone());
+        }
+        if blocked {
+            return Err("blocked binding");
+        }
+        Ok(())
     }
 
-    fn quarantine(&mut self) {
-        self.book.history.withdraw();
-        if self.route == "wiki" {
-            self.book.effect_blocked = true;
-        }
-        if self.route == "dream" {
-            if let Some(g) = &mut self.book.learned {
-                g.status = Status::Quarantined;
-            }
-        } else if let Some(v) = self
-            .book
-            .versions
-            .iter_mut()
-            .find(|v| Some(v.id) == self.version)
-        {
-            v.status = Status::Quarantined;
-            v.failures += 1;
-            // A contradicted example must not keep a derived rule usable.
-            if let Some(g) = &mut self.book.learned {
-                g.status = Status::Quarantined;
-            }
-        }
+    pub(crate) fn needs_choice(&self) -> bool {
+        self.policy == Policy::Off && self.labels.len() > 1
+    }
+
+    pub(crate) fn missed(&mut self) {
+        self.note(self.route, self.version, "path_miss");
+        self.route = "structure";
     }
 
     fn accept(&mut self, recipe: &Recipe, subject: String) -> Option<u64> {
         if let Some(g) = &mut self.book.learned {
-            let prediction = g.rule.resolve(&self.labels);
-            if prediction != Some(recipe.picker.as_str())
-                || !recipe
-                    .steps
-                    .iter()
-                    .filter(|s| **s != Step::NextPage)
-                    .eq(g.steps.iter())
-            {
-                g.status = Status::Quarantined;
-            } else if self.route == "dream" {
+            if self.route == "dream" {
                 g.hits += 1;
+            } else if g.status == Status::Active
+                && g.rule.resolve(&self.labels) != Some(recipe.picker.as_str())
+            {
+                self.book.retire_rule();
             }
         }
-        if self.labels.len() > 9 || !self.labels.iter().all(|s| permitted_label(s, &self.labels)) {
+        if self.labels.len() > 9 || !self.labels.iter().all(|s| safe_label(s)) {
             return None;
         }
         let others = self
@@ -426,13 +404,60 @@ impl Session {
             .filter(|l| **l != recipe.picker)
             .cloned()
             .collect();
-        self.book.remember(
+        Some(self.book.remember(
             recipe,
             subject,
             others,
             matches!(self.route, "dream" | "wiki"),
-        );
-        self.book.traces.last().map(|trace| trace.version)
+            self.replaced,
+        ))
+    }
+
+    fn fail(&mut self, reason: &str, contradiction: Option<Step>) {
+        if let (Some(binding), Some(step)) = (&self.binding, contradiction) {
+            self.book
+                .contradict(binding.clone(), self.version, self.route == "dream", step);
+            if let Some(attempt) = self.attempts.last_mut() {
+                attempt.reason = if reason == "wrong disclosure effect" {
+                    "wrong_effect"
+                } else {
+                    "wrong_product_or_origin"
+                }
+                .into();
+            }
+            return;
+        }
+        match reason {
+            "missing disclosure capability" => {
+                for version in self.book.versions.iter_mut().filter(|v| v.status.live()) {
+                    version.status = Status::Superseded;
+                    version.reason = Some("capability_removed".into());
+                }
+                self.book.retire_rule();
+                self.book.refresh_support();
+                self.note("structure", None, "capability_removed");
+            }
+            "unverified quote" | "host rejected evidence" => {
+                // Without a proven wrong effect, require revalidation and
+                // never train a cross-object ban from an opaque verifier.
+                if let Some(v) = self
+                    .book
+                    .versions
+                    .iter_mut()
+                    .find(|v| Some(v.id) == self.version)
+                {
+                    v.status = Status::Suspect;
+                    v.reason = Some("needs_revalidation".into());
+                    v.failures += 1;
+                }
+                if self.route == "dream" {
+                    self.book.retire_rule();
+                }
+                self.book.refresh_support();
+                self.note(self.route, self.version, "needs_revalidation");
+            }
+            _ => {}
+        }
     }
 }
 
@@ -462,7 +487,7 @@ impl Store {
                 }
             }
         }
-        let db = Connection::open_with_flags(
+        let mut db = Connection::open_with_flags(
             path,
             OpenFlags::SQLITE_OPEN_READ_WRITE
                 | OpenFlags::SQLITE_OPEN_CREATE
@@ -471,9 +496,27 @@ impl Store {
         .map_err(|_| DB_ERROR)?;
         db.busy_timeout(std::time::Duration::from_secs(5))
             .map_err(|_| DB_ERROR)?;
-        db.execute_batch(
-            "PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON;
-            CREATE TABLE IF NOT EXISTS books_v1 (
+        db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON;")
+            .map_err(|_| DB_ERROR)?;
+        // Preserve every v1 row and keep old binaries from executing v2 data.
+        // Values are upgraded lazily under the same per-scope write lease.
+        let tx = db
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(|_| DB_ERROR)?;
+        let exists = |name: &str| {
+            tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?)",
+                [name],
+                |r| r.get::<_, bool>(0),
+            )
+            .map_err(|_| DB_ERROR)
+        };
+        if !exists("books_v2")? && exists("books_v1")? {
+            tx.execute_batch("ALTER TABLE books_v1 RENAME TO books_v2;")
+                .map_err(|_| DB_ERROR)?;
+        }
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS books_v2 (
               workspace TEXT NOT NULL, identity TEXT NOT NULL, origin TEXT NOT NULL,
               capability TEXT NOT NULL, book TEXT NOT NULL, lease TEXT NOT NULL,
               PRIMARY KEY(workspace,identity,origin,capability));
@@ -481,35 +524,52 @@ impl Store {
             INSERT OR IGNORE INTO config_v1 VALUES(1,hex(randomblob(16)));",
         )
         .map_err(|_| DB_ERROR)?;
+        tx.commit().map_err(|_| DB_ERROR)?;
         Ok(Self { db, route: "none" })
     }
 
     fn read(&self, s: &Scope) -> Result<(Book, Option<String>)> {
         s.validate()?;
         let row: Option<(String,String)>=self.db.query_row(
-            "SELECT book,lease FROM books_v1 WHERE workspace=? AND identity=? AND origin=? AND capability=?",
+            "SELECT book,lease FROM books_v2 WHERE workspace=? AND identity=? AND origin=? AND capability=?",
             params![s.workspace,s.identity,s.origin,s.capability],|r|Ok((r.get(0)?,r.get(1)?)))
             .optional().map_err(|_| DB_ERROR)?;
         match row {
-            None => Ok((Book::default(), None)),
-            Some((raw, lease)) => Ok((
-                serde_json::from_str(&raw).map_err(|_| "invalid memory record")?,
-                Some(lease),
+            None => Ok((
+                Book {
+                    schema: 2,
+                    generation: self.nonce()?,
+                    ..Book::default()
+                },
+                None,
             )),
+            Some((raw, lease)) => {
+                let mut book = Book::decode(&raw)?;
+                if book.generation.is_empty() {
+                    book.generation.clone_from(&lease);
+                }
+                Ok((book, Some(lease)))
+            }
         }
+    }
+
+    fn nonce(&self) -> Result<String> {
+        self.db
+            .query_row("SELECT lower(hex(randomblob(16)))", [], |r| r.get(0))
+            .map_err(|_| DB_ERROR)
     }
 
     fn save(&self, s: &Scope, book: &Book, lease: &Option<String>) -> Result<()> {
         let raw = serde_json::to_string(book).map_err(|_| DB_ERROR)?;
         let updated = if let Some(token) = lease {
             self.db.execute(
-                "UPDATE books_v1 SET book=?,lease=hex(randomblob(16))
+                "UPDATE books_v2 SET book=?,lease=hex(randomblob(16))
              WHERE workspace=? AND identity=? AND origin=? AND capability=? AND lease=?",
                 params![raw, s.workspace, s.identity, s.origin, s.capability, token],
             )
         } else {
             self.db.execute(
-                "INSERT OR IGNORE INTO books_v1 VALUES(?,?,?,?,?,hex(randomblob(16)))",
+                "INSERT OR IGNORE INTO books_v2 VALUES(?,?,?,?,?,hex(randomblob(16)))",
                 params![s.workspace, s.identity, s.origin, s.capability, raw],
             )
         }
@@ -537,11 +597,16 @@ impl Store {
         if job.scope.capability != "public-quote" {
             return Err("observation scopes cannot execute actions");
         }
-        let (book, lease) = if matches!(policy, Policy::Off | Policy::Lexical | Policy::Effect) {
-            (Book::default(), None)
-        } else {
-            self.read(&job.scope)?
-        };
+        let (mut book, mut lease) = self.read(&job.scope)?;
+        if lease.is_none() {
+            // Reserve the generation before browsing, so forgetting a previously
+            // empty book also invalidates an outstanding first observation.
+            self.save(&job.scope, &book, &lease)?;
+            (book, lease) = self.read(&job.scope)?;
+            if lease.is_none() {
+                return Err("memory changed, stale write discarded");
+            }
+        }
         let salt: String = self
             .db
             .query_row("SELECT salt FROM config_v1 WHERE id=1", [], |r| r.get(0))
@@ -559,6 +624,9 @@ impl Store {
             route: "none",
             version: None,
             labels: vec![],
+            attempts: vec![],
+            binding: None,
+            replaced: None,
         };
         let learn = !session.book.disabled
             && matches!(policy, Policy::Exact | Policy::Dream | Policy::Wiki);
@@ -579,32 +647,68 @@ impl Store {
             Ok(false) => Err("host rejected evidence"),
             Err(_) => Err("verifier interrupted"),
         });
-        if learn {
-            let evidence = recorder.finish(self.route, &result);
+        let evidence = recorder.finish(self.route, &result);
+        // Only an acknowledged action followed by a contradictory observation
+        // can justify a veto. A wrong landing page before disclosure cannot.
+        let contradiction = match evidence.events.as_slice() {
+            [.., crate::evidence::Event::View {
+                after: Some(step), ..
+            }, crate::evidence::Event::Terminal {
+                reason: crate::evidence::Reason::WrongPage | crate::evidence::Reason::WrongEffect,
+                ..
+            }] if session.binding.is_some() => Some(*step),
+            _ => None,
+        };
+        if learn || (contradiction.is_some() && !session.book.disabled) {
             let version = match &result {
                 Ok(out) => out
                     .candidate
                     .as_ref()
                     .and_then(|recipe| session.accept(recipe, subject)),
-                Err(
-                    "missing control"
-                    | "ambiguous control"
-                    | "inconsistent disclosure"
-                    | "hidden options"
-                    | "missing or ambiguous options"
-                    | "unverified quote"
-                    | "host rejected evidence"
-                    | "unexpected product or origin",
-                ) if matches!(session.route, "exact" | "dream" | "wiki") => {
-                    session.quarantine();
+                Err(reason) => {
+                    session.fail(reason, contradiction);
                     None
                 }
-                _ => None,
             };
-            session.book.record(evidence, version, injected);
-            self.save(&session.scope, &session.book, &lease)?;
+            session.book.record(
+                evidence,
+                version,
+                injected,
+                std::mem::take(&mut session.attempts),
+            );
+            match self.save(&session.scope, &session.book, &lease) {
+                Err("memory changed, stale write discarded") if contradiction.is_some() => {
+                    self.merge_failure(session, contradiction.ok_or(DB_ERROR)?)?;
+                }
+                res => res?,
+            }
         }
         result
+    }
+
+    /// Hold the write lock only while merging the veto and its redacted
+    /// negative note. No stale positive, browser action or verifier is replayed.
+    fn merge_failure(&self, session: Session, step: Step) -> Result<()> {
+        let tx = rusqlite::Transaction::new_unchecked(
+            &self.db,
+            rusqlite::TransactionBehavior::Immediate,
+        )
+        .map_err(|_| DB_ERROR)?;
+        let (mut current, lease) = self.read(&session.scope)?;
+        if current.disabled || current.generation != session.book.generation || lease.is_none() {
+            return Err("memory changed, stale write discarded");
+        }
+        let old_rule = session.book.learned.as_ref().map(|g| g.revision);
+        let same_rule = old_rule == current.learned.as_ref().map(|g| g.revision);
+        current.contradict(
+            session.binding.ok_or(DB_ERROR)?,
+            session.version,
+            session.route == "dream" && same_rule,
+            step,
+        );
+        current.merge_note(session.book.history)?;
+        self.save(&session.scope, &current, &lease)?;
+        tx.commit().map_err(|_| DB_ERROR)
     }
 
     pub fn manage(&self, command: &str, scope: &Scope) -> Result<Value> {
@@ -621,12 +725,13 @@ impl Store {
             "injections" => return Ok(book.history.injections()),
             "wiki" => return Ok(book.history.render(scope)),
             "forget" => {
-                self.db.execute("DELETE FROM books_v1 WHERE workspace=? AND identity=? AND origin=? AND capability=?",
+                self.db.execute("DELETE FROM books_v2 WHERE workspace=? AND identity=? AND origin=? AND capability=?",
                        params![scope.workspace,scope.identity,scope.origin,scope.capability]).map_err(|_|DB_ERROR)?;
                 return Ok(json!({"status":"forgotten"}));
             }
             "disable" => {
                 book.disabled = true;
+                book.generation = self.nonce()?;
                 book.history.withdraw();
             }
             "enable" => book.disabled = false,
@@ -637,10 +742,7 @@ impl Store {
                 } else {
                     book.compile()
                 };
-                let nonce: String = self
-                    .db
-                    .query_row("SELECT lower(hex(randomblob(16)))", [], |r| r.get(0))
-                    .map_err(|_| DB_ERROR)?;
+                let nonce = self.nonce()?;
                 let published = if scope.capability == "public-discovery" && !book.disabled {
                     book.history.publish_observed(nonce)
                 } else {
@@ -657,7 +759,7 @@ impl Store {
     }
 
     fn catalog(&self, scope: &Scope) -> Result<Value> {
-        let mut stm=self.db.prepare("SELECT origin,book FROM books_v1 WHERE workspace=? AND identity=? AND capability=? ORDER BY origin").map_err(|_|DB_ERROR)?;
+        let mut stm=self.db.prepare("SELECT origin,book FROM books_v2 WHERE workspace=? AND identity=? AND capability=? ORDER BY origin").map_err(|_|DB_ERROR)?;
         let rows = stm
             .query_map(
                 params![scope.workspace, scope.identity, scope.capability],
@@ -667,7 +769,7 @@ impl Store {
         let mut sites = vec![];
         for row in rows {
             let (origin, raw) = row.map_err(|_| DB_ERROR)?;
-            let book: Book = serde_json::from_str(&raw).map_err(|_| "invalid memory record")?;
+            let book = Book::decode(&raw)?;
             if scope.capability == "public-discovery" {
                 if !book.disabled {
                     let scoped = Scope {
@@ -680,10 +782,11 @@ impl Store {
                 }
                 continue;
             }
-            if let Some(last) = book.active().map(|v| v.last_verified).max() {
+            if let Some(last) = book.supported().map(|v| v.last_verified).max() {
                 sites.push(
                     json!({"origin":origin,"role":"public-quote","last_verified":last,
-                    "verified_paths":book.active().count(),"inputs":["model","spec"],
+                    "verified_paths":book.supported().filter(|v|v.status==Status::Active).count(),
+                    "candidate_paths":book.supported().filter(|v|v.status==Status::Candidate).count(),"inputs":["model","spec"],
                     "outputs":["sku","price","version"],"effect":"read"}),
                 );
             }

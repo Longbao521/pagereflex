@@ -17,7 +17,9 @@ python3 -m benchmarks.shops serve --case R01 --variant M05+M07
 
 预览命令只监听本机，终端显示两个网址。甲站搜索“晴川 R2”，打开详情，点“切换版本”，选“标准版”。观察旧价和更新标识。M07 在该轮首次目标请求时触发，重启预览可重新触发。按 Ctrl+C 退出。要看缺货场景，换成 `--case N02 --variant M06+M08`，在乙站搜索“星河 T4”。
 
-运行自动诊断需要额外安装浏览器。测试驱动通过 Playwright 启动 Chromium，用浏览器调试协议读取实际 AX 树。自动运行时两个站点映射到本机的独立测试域名，不需要修改系统 hosts。
+运行自动诊断需要额外安装浏览器。测试驱动通过 Playwright 启动 Chromium，用浏览器调试协议读取实际 AX 树。自动运行时两个站点分别使用 127.0.0.1 与 localhost，不需要修改系统 hosts。
+
+新增的[控件绑定对照](../../docs/results/binding-p0-2026-12-27.md)覆盖 M09–M18、同条件复发和跨对象修复。可直接离线复核已归档的两版记录。
 
 ```sh
 python3 -m pip install playwright

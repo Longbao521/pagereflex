@@ -2,14 +2,24 @@
 import unittest
 
 from benchmarks.shops.dream_report import report
+from benchmarks.shops.observe import expected_trace
+from benchmarks.shops.scenario import DREAM_LABELS
 
 
 def matrix(*seeds):
     return {(seed, stage, arm): dict(seed=seed, stage=stage, arm=arm, ok=True, faults=[],
                                      model_calls=1, elapsed_ms=100, tokens=20,
+                                     reason="verified", observed={"sku": "sample"}, quote_requests=1,
+                                     evidence=dict(clicks=[DREAM_LABELS[stage][0]],
+                                                   trace=expected_trace(DREAM_LABELS[stage][0], "标准版")),
                                      usage_complete=True, route="model")
             for seed in seeds for stage in ("known", "new", "collision", "unrelated")
             for arm in ("off", "exact", "dream", "lexical")}
+
+
+def refusal(row):
+    row.update(ok=False, reason="no model in this demo", observed=None, quote_requests=0,
+               evidence=dict(clicks=[], trace=[]))
 
 
 class DreamReportTests(unittest.TestCase):
@@ -27,10 +37,11 @@ class DreamReportTests(unittest.TestCase):
     def test_failures_stay_in_costs_and_in_paired_outcomes(self):
         rows = matrix(101)
         rows[101, "known", "dream"].update(route="dream", model_calls=0, tokens=0)
-        rows[101, "new", "exact"].update(ok=False)
-        rows[101, "collision", "dream"].update(ok=False, elapsed_ms=700, tokens=80)
+        refusal(rows[101, "new", "exact"])
+        refusal(rows[101, "collision", "dream"])
+        rows[101, "collision", "dream"].update(elapsed_ms=700, tokens=80)
         for arm in ("exact", "dream"):
-            rows[101, "unrelated", arm].update(ok=False)
+            refusal(rows[101, "unrelated", arm])
         result = report(list(rows.values()), [101])
         self.assertTrue(result["valid"])
         dream = result["arms"]["dream"]
@@ -82,8 +93,18 @@ class DreamReportTests(unittest.TestCase):
     def test_no_success_has_no_unit_cost(self):
         rows = list(matrix(101).values())
         for row in rows:
-            row["ok"] = False
+            refusal(row)
         arm = report(rows, [101])["arms"]["exact"]
         self.assertEqual(arm["tokens"], 80)
         self.assertIsNone(arm["elapsed_ms_per_success"])
         self.assertIsNone(arm["tokens_per_success"])
+
+    def test_missing_receipt_or_unlogged_effect_cannot_count_as_success(self):
+        for change in [dict(evidence={}), dict(quote_requests=0), dict(quote_requests=2)]:
+            with self.subTest(change=change):
+                rows = matrix(101)
+                rows[101, "new", "dream"].update(change)
+                result = report(list(rows.values()), [101])
+                self.assertFalse(result["valid"])
+                self.assertEqual(result["arms"]["dream"]["correct"], 3)
+                self.assertEqual(result["comparisons"]["dream_vs_exact"]["new"]["invalid"], 1)

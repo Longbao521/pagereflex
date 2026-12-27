@@ -15,7 +15,7 @@ from pagereflex.paths import Stop
 
 from . import host
 from .grade import grade
-from .observe import observe, search_probe, validate
+from .observe import disclosure_probe, expected_trace, observe, search_probe, validate
 from .planner import Planner, model_defaults
 from .scenario import build
 from .server import Shops
@@ -49,11 +49,7 @@ def trial(pw, shops, args, fixture, arm, initial, control=None):
                     metered &= planner.usage_complete
                     model_ms += planner.elapsed_ms
                     if fixture.delivery_first is not None:
-                        disclosures = page.js("""({
-                          labels: [...document.querySelectorAll('.panel button[aria-expanded]:enabled')]
-                            .filter(b => b.getClientRects().length).map(b => b.innerText.trim()),
-                          clicks: window.openedPanels
-                        })""")
+                        disclosures = disclosure_probe(page)
                         disclosures.update(choices=planner.last_choices, selected=planner.last_selection)
                 probes[site] = observe(page, site, fixture.spec, shops.record)
                 probes[site]["search"] = search
@@ -80,7 +76,7 @@ def trial(pw, shops, args, fixture, arm, initial, control=None):
     elapsed = round(1000 * (time.monotonic() - started), 2)
     ok = verdict["ok"] and not faults
     return dict(case=fixture.case, seed=fixture.seed, phase=fixture.phase,
-                variant=fixture.variant, arm=arm, driver=args.driver, model=args.model,
+                variant=fixture.variant, arm=arm, driver=args.driver, action_driver="cdp", model=args.model,
                 ok=ok, elapsed_ms=elapsed, model_ms=round(model_ms, 2), model_calls=calls,
                 prompt_tokens=prompt, completion_tokens=completion,
                 tokens=prompt + completion if metered else None, usage_complete=metered,
@@ -121,13 +117,13 @@ def matrix(pw, shops, args):
 
 
 def disclosure_matrix(pw, shops, args):
-    """Keep both button orders, including any errors made by a positional model."""
+    """Compare both orders with and without a path and with one filtered model request."""
     for seed in args.seeds:
         warm = trial(pw, shops, args, build("R01", seed, phase="warm"), "auto", {})
         yield warm
         for first in (True, False):
             fixture = replace(build("R01", seed), delivery_first=first)
-            arms = ("structure", "auto_empty", "auto")
+            arms = ("structure", "auto_empty", "auto", "model")
             for arm in (arms if first else reversed(arms)):
                 yield trial(pw, shops, args, fixture, arm, warm["recipes"] if arm == "auto" else {})
 
@@ -140,7 +136,7 @@ def disclosure_report(rows):
     expected_keys = {("detail@1", "warm")}
     expected_keys.update((template, arm)
                          for template in ("delivery-first@1", "delivery-last@1")
-                         for arm in ("structure", "auto", "auto_empty"))
+                         for arm in ("structure", "auto", "auto_empty", "model"))
     for row in rows:
         arm = "warm" if row["phase"] == "warm" else row["arm"]
         template = row["manifest"]["templates"]["a"]
@@ -165,28 +161,36 @@ def disclosure_report(rows):
         evidence = row["disclosures"] or {}
         valid &= evidence.get("labels") == expected
         clicks = evidence.get("clicks")
+        trace = evidence.get("trace")
+        requests = sum(e["event"] == "quote_requested" for e in row["events"])
+        if row["ok"]:
+            valid &= (clicks == ["选择规格"] and trace == expected_trace("选择规格", "标准版")
+                      and requests == 1)
+        else:
+            valid &= (clicks == [] and trace == [] and requests == 0
+                      and not row["recipes"] and not row["answer"]["offers"])
+        if arm != "model":
+            valid &= (row["model_calls"] == 0 and row["tokens"] == 0
+                      and evidence.get("choices") == [] and evidence.get("selected") is None)
         if arm == "structure":
-            valid &= (not row["ok"] and clicks == [] and row["model_calls"] == 0
+            valid &= (not row["ok"] and not row["initial_paths"]
                       and row["verdict"]["reason"] == "no unique disclosure button")
-        elif arm == "auto":
-            valid &= (row["ok"] and clicks == ["选择规格"] and row["model_calls"] == 0
-                      and row["paths"].get("a", {}).get("mode") == "reused")
+        elif arm in ("auto", "auto_empty"):
+            mode = "reused" if arm == "auto" else "explored"
+            valid &= (row["ok"] and row["initial_paths"] == int(arm == "auto")
+                      and row["paths"].get("a", {}).get("mode") == mode)
         else:
             # Model accuracy is a measurement. Reject unmetered runs or false successes.
-            valid &= row["model_calls"] == 1 and not row["initial_paths"]
-            valid &= evidence.get("choices") == ["搜索", *expected]
+            valid &= (row["model_calls"] == 1 and not row["initial_paths"]
+                      and type(row["tokens"]) is int and row["tokens"] > 0)
+            valid &= evidence.get("choices") == ["选择规格"]
             selection = evidence.get("selected")
             if row["ok"]:
-                valid &= clicks == ["选择规格"] and selection == "选择规格"
+                valid &= selection == "选择规格"
             else:
                 reason = row["verdict"]["reason"]
-                rejected = (
-                    (selection == "查看配送" and clicks == [] and reason == "inconsistent disclosure")
-                    or (selection == "搜索" and clicks == [] and reason == "choice outside read-only policy")
-                    or (selection is None and clicks == [] and reason in (
-                        "incomplete model choice", "expected one unique visible label from the model"))
-                )
-                valid &= rejected and not row["recipes"] and not row["answer"]["offers"]
+                valid &= selection is None and reason in (
+                    "incomplete model choice", "expected one unique visible label from the model")
     valid &= len(seen) == len({r["seed"] for r in rows}) * len(expected_keys)
     return dict(groups=groups, mechanism_verified=bool(rows) and valid)
 
@@ -276,7 +280,8 @@ def main():
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
     rows = []
-    with sync_playwright() as pw, Shops(build("R01")) as shops:
+    hosts = {"a": "127.0.0.1", "b": "localhost"}
+    with sync_playwright() as pw, Shops(build("R01"), hosts=hosts) as shops:
         with (args.output.open("x", encoding="utf-8") if args.output else nullcontext()) as out:
             run = disclosure_matrix if args.disclosures else matrix
             for r in run(pw, shops, args):
@@ -290,7 +295,7 @@ def main():
     if args.disclosures:
         results = disclosure_report(rows)
         print(json.dumps(results, indent=2))
-        return int(not results["mechanism_verified"] or len(rows) != 7 * len(args.seeds))
+        return int(not results["mechanism_verified"] or len(rows) != 9 * len(args.seeds))
     results = report(rows)
     print(json.dumps(results, indent=2))
     # Mechanism checks only. Do not claim a performance win or release qualification.

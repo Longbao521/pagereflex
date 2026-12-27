@@ -1,12 +1,14 @@
 //! Observe existing host calls without adding reads, decisions, or retries.
 //! Only Evidence is serializable. Live bindings and comparison values die
 //! with the recorder, including on a failed or interrupted lookup.
-use crate::{unique, Control, Host, Job, Outcome, Result, Step, View};
+use crate::{Control, Host, Job, Outcome, Result, Step, View};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Evidence {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action_driver: Option<ActionDriver>,
     pub route: String,
     pub outcome: String,
     pub events: Vec<Event>,
@@ -45,6 +47,8 @@ pub(crate) enum Event {
         role: Role,
         parameter: Option<Parameter>,
         linked_to_options: bool,
+        #[serde(default)]
+        dispatch: Dispatch,
         acknowledged: bool,
     },
     View {
@@ -54,6 +58,10 @@ pub(crate) enum Event {
         same_page: Option<bool>,
         expanders: usize,
         has_linked_picker: bool,
+        #[serde(default)]
+        capacity_visible: bool,
+        #[serde(default)]
+        shipping_visible: bool,
         options_visible: bool,
         option_count: usize,
         spec_available: bool,
@@ -73,6 +81,16 @@ pub(crate) enum Event {
         reason: Reason,
         verification: Verification,
     },
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Dispatch {
+    Rejected,
+    Sent,
+    SentUnverified,
+    #[default]
+    Unknown,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,6 +138,12 @@ pub(crate) enum Reason {
     RepeatedResults,
     PaginationBudgetExhausted,
     InconsistentDisclosure,
+    MissingEvidence,
+    CapabilityRemoved,
+    WrongEffect,
+    KnownCounterexample,
+    StaleBinding,
+    UnknownOutcome,
     BlockedChoice,
     WrongPage,
     InvalidOptions,
@@ -127,11 +151,17 @@ pub(crate) enum Reason {
     HostFailure,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ActionDriver {
+    Cdp,
+}
+
 // Never derive Serialize on this transient state.
 struct Previous {
     url: String,
     on_target: bool,
-    picker: Option<String>,
+    binding: Option<String>,
     options_visible: bool,
     selection: Vec<String>,
     quote: Option<(String, String, u64)>,
@@ -158,7 +188,10 @@ impl<'a, H: Host> Recorder<'a, H> {
             previous: None,
             linked_ref: None,
             pending: None,
-            evidence: Evidence::default(),
+            evidence: Evidence {
+                action_driver: job.action_driver,
+                ..Evidence::default()
+            },
         }
     }
 
@@ -181,6 +214,12 @@ impl<'a, H: Host> Recorder<'a, H> {
                     "missing control" => MissingControl,
                     "ambiguous control" => AmbiguousControl,
                     "inconsistent disclosure" => InconsistentDisclosure,
+                    "missing disclosure evidence" => MissingEvidence,
+                    "missing disclosure capability" => CapabilityRemoved,
+                    "blocked binding" => KnownCounterexample,
+                    "stale binding" => StaleBinding,
+                    "outcome unknown" | "sent but unverified" => UnknownOutcome,
+                    "wrong disclosure effect" => WrongEffect,
                     "repeated results" => RepeatedResults,
                     "pagination budget exhausted" => PaginationBudgetExhausted,
                     "choice outside read-only policy"
@@ -241,6 +280,8 @@ impl<'a, H: Host> Recorder<'a, H> {
             same_page,
             expanders: view.expanders.len(),
             has_linked_picker: picker.is_some(),
+            capacity_visible: view.capacity,
+            shipping_visible: view.shipping,
             options_visible,
             option_count: view.options.as_ref().map_or(0, Vec::len),
             spec_available: view
@@ -259,7 +300,7 @@ impl<'a, H: Host> Recorder<'a, H> {
         self.previous = Some(Previous {
             url: view.url.clone(),
             on_target,
-            picker: picker.map(str::to_owned),
+            binding: view.linked_target().map(|t| t.handle.clone()),
             options_visible,
             selection: view.selected.clone(),
             quote: quote.map(|q| (q.sku.clone(), q.version.clone(), q.price)),
@@ -286,9 +327,13 @@ impl<H: Host> Host for Recorder<'_, H> {
         self.linked_ref = self
             .previous
             .as_ref()
-            .and_then(|v| v.picker.as_deref())
-            .and_then(|label| unique(&nodes, ("button", label)).ok())
-            .filter(|id| nodes.iter().filter(|n| n.id == *id).count() == 1)
+            .and_then(|v| v.binding.as_deref())
+            .filter(|id| {
+                nodes.iter().filter(|n| n.id == *id).count() == 1
+                    && nodes
+                        .iter()
+                        .any(|n| n.id == *id && n.step == Some(Step::OpenOptions))
+            })
             .map(str::to_owned);
         let count = |role: &str| nodes.iter().filter(|n| n.role == role).count();
         self.evidence.events.push(Event::Controls {
@@ -324,6 +369,12 @@ impl<H: Host> Host for Recorder<'_, H> {
             role,
             parameter,
             linked_to_options: linked,
+            dispatch: match result {
+                Ok(()) => Dispatch::Sent,
+                Err("stale binding") => Dispatch::Rejected,
+                Err("sent but unverified") => Dispatch::SentUnverified,
+                Err(_) => Dispatch::Unknown,
+            },
             acknowledged: result.is_ok(),
         });
         self.pending = result.is_ok().then_some((step, linked));
@@ -378,7 +429,7 @@ mod tests {
     impl Host for Shop {
         fn controls(&mut self) -> Result<Vec<Control>> {
             Ok(from_value(json!([
-                {"ref":"private ref","role":"button","name":"Private"},
+                {"ref":"private ref","step":"open_options","role":"button","name":"Private"},
                 {"ref":"private other","role":"button","name":"Other"},
                 {"ref":"private unknown","role":"private role","name":"private name"}
             ]))
@@ -403,7 +454,7 @@ mod tests {
             Ok(from_value(json!({
                 "url":"https://private.test/item", "model":"private model",
                 "expanders":["Private","Other"],
-                "targets":[{"name":"Private","effect":"options"},{"name":"Other","effect":"other"}],
+                "targets":[{"name":"Private","handle":"private ref","effect":"options"},{"name":"Other","handle":"private other","effect":"other"}],
                 "selected":[spec], "options":self.visible.then_some(["private spec"]),
                 "quote":{"sku":spec,"price":7654321,"version":"private token","spec":spec},
             }))

@@ -46,6 +46,11 @@ jobs:
           python -m playwright install --with-deps chromium
           npm install --global agent-browser@0.45.1
           agent-browser --version
+      - name: Check ephemeral controls and persistent repair on both transports
+        if: matrix.suite == 'wiki'
+        run: |
+          export PAGEREFLEX_CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; print(sync_playwright().start().chromium.executable_path)')"
+          python -m unittest tests.test_bound_controls tests.test_binding_matrix tests.test_binding_repair
       - name: Check paginated evidence and compare Wiki with live relationships
         if: matrix.suite == 'wiki'
         run: |

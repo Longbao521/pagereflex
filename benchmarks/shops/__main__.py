@@ -69,7 +69,9 @@ def run(args):
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
     rows = []
-    with chromium() as (session, version), Shops(build("R01")) as shops:
+    # Use the same two distinct loopback origins as the other browser suites.
+    with chromium() as (session, version), Shops(
+            build("R01"), hosts={"a": "127.0.0.1", "b": "localhost"}) as shops:
         with (args.output.open("x", encoding="utf-8") if args.output else nullcontext()) as dest:
             stream = (diagnostics(session, shops, seeds[0]) if args.command == "demo"
                       else ablation(session, shops, seeds))

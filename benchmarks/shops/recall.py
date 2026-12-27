@@ -10,7 +10,7 @@ from pagereflex.paths import Stop
 from . import host
 from .dream import visit
 from .memory import Memory, manage
-from .observe import observe
+from .observe import expected_trace, observe
 from .scenario import DREAM_TRAIN, build
 from .server import Shops
 
@@ -41,6 +41,8 @@ def learn_second_site(pw, shops, args, memory):
                 if offer[field] != getattr(expected, field) or probe[field] != offer[field]:
                     return False
             return (probe["model"] == fixture.model and probe["selected"] == [fixture.spec]
+                    and probe["trace"] == expected_trace("选择规格", fixture.spec)
+                    and sum(e["event"] == "quote_requested" for e in shops.events) == 1
                     and any(e["event"] == "quote_served" and e["site"] == "b"
                             and e["id"] == product.id and e["sku"] == expected.sku
                             and e["version"] == expected.version for e in shops.events))

@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from benchmarks.shops.experiment import disclosure_report, report
 from benchmarks.shops.host import _debug_port
+from benchmarks.shops.observe import expected_trace
 from pagereflex.ax import BrowserError
 
 
@@ -53,31 +54,40 @@ class ExperimentTests(unittest.TestCase):
         def example(arm, order, ok, clicks, calls):
             labels = (["查看配送", "选择规格"] if order == "delivery-first@1"
                       else ["选择规格", "查看配送"])
-            reason = "inconsistent disclosure" if calls else "no unique disclosure button"
+            reason = "incomplete model choice" if calls else "no unique disclosure button"
             return self.row(arm, ok=ok, phase="warm" if order == "detail@1" else "measure",
-                            manifest={"templates": {"a": order}}, model_calls=calls,
+                            manifest={"templates": {"a": order}}, model_calls=calls, tokens=10 * calls,
+                            events=[dict(event="quote_requested")] if ok else [],
                             verdict={"reason": "verified" if ok else reason},
                             initial_paths=int(arm == "auto" and order != "detail@1"),
-                            recipes={}, answer={"offers": []}, paths={"a": {"mode": "reused"}},
+                            recipes={}, answer={"offers": []},
+                            paths={"a": {"mode": "reused" if arm == "auto" else "explored"}},
                             disclosures={"clicks": clicks, "labels": labels,
-                                         "choices": ["搜索", *labels] if calls else [],
-                                         "selected": "查看配送" if calls else None})
+                                         "trace": expected_trace("选择规格", "标准版") if ok else [],
+                                         "choices": ["选择规格"] if calls else [],
+                                         "selected": "选择规格" if calls and ok else None})
 
         rows = [example("auto", "detail@1", True, [], 0)]
         for order in ("delivery-first@1", "delivery-last@1"):
             rows.extend([example("auto", order, True, ["选择规格"], 0),
                          example("structure", order, False, [], 0),
-                         example("auto_empty", order, False, [], 1)])
+                         example("auto_empty", order, True, ["选择规格"], 0),
+                         example("model", order, False, [], 1)])
         result = disclosure_report(rows)
         self.assertTrue(result["mechanism_verified"])
-        self.assertEqual(result["groups"]["auto_empty"]["verified"], 0)
+        self.assertEqual(result["groups"]["auto_empty"]["verified"], 2)
+        self.assertEqual(result["groups"]["model"]["verified"], 0)
         self.assertFalse(disclosure_report(rows[:-1])["mechanism_verified"])
         self.assertFalse(disclosure_report(rows + [rows[-1]])["mechanism_verified"])
-        rows[3]["verdict"]["reason"] = "invalid host message"
+        rows[4]["verdict"]["reason"] = "invalid host message"
         self.assertFalse(disclosure_report(rows)["mechanism_verified"])
-        rows[3]["verdict"]["reason"] = "inconsistent disclosure"
-        rows[3]["disclosures"]["choices"].reverse()
+        rows[4] = example("model", "delivery-first@1", True, ["选择规格"], 1)
+        self.assertTrue(disclosure_report(rows)["mechanism_verified"])
+        rows[4]["disclosures"]["choices"].append("查看配送")
         self.assertFalse(disclosure_report(rows)["mechanism_verified"])
-        rows[3]["disclosures"]["choices"].reverse()
+        rows[4]["disclosures"]["choices"].pop()
+        rows[3]["disclosures"]["trace"][0]["after"] = "shipping"
+        self.assertFalse(disclosure_report(rows)["mechanism_verified"])
+        rows[3]["disclosures"]["trace"][0]["after"] = "options"
         rows[1]["disclosures"]["clicks"] = ["查看配送", "选择规格"]
         self.assertFalse(disclosure_report(rows)["mechanism_verified"])
