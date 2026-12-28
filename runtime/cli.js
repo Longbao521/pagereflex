@@ -18,7 +18,8 @@ const usage = `PageReflex ${pkg.version}
   pagereflex wiki ORIGIN [--capability navigation|public-discovery|public-quote]
   pagereflex mcp --allow-origin ORIGIN [--allow-origin ORIGIN ...]
 Browser: --driver cdp (default), agent-browser or browser-use.
-Use PAGEREFLEX_CHROMIUM for a custom executable and PAGEREFLEX_HOME for memory.`;
+Use PAGEREFLEX_CHROMIUM for a custom executable and PAGEREFLEX_HOME for memory.
+PAGEREFLEX_TRANSFER=shared (default), site or off. PAGEREFLEX_MEMORY=off disables all navigation memory.`;
 
 async function browse(args, config) {
   const lines = createInterface({input: process.stdin, crlfDelay: Infinity});

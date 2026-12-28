@@ -4,6 +4,7 @@ import { address, visit } from './browser.js';
 import { Failure } from './core.js';
 import { Paths } from './paths.js';
 import { capture } from './surface.js';
+import { bind, choose, confirmed } from './transfer.js';
 
 function present(state, name) {
   if (!name) return false;
@@ -75,7 +76,8 @@ class Journey {
     if (!this.goal) return this.snapshot('ready');
     if (present(state, this.goal)) return this.snapshot('reached');
     const plan = this.paths.match(state.url, this.goal, input);
-    if (!plan.steps) return this.snapshot(plan.ambiguous ? 'ambiguous' : 'miss');
+    if (plan.ambiguous) return this.snapshot('ambiguous');
+    if (!plan.steps) return this.transfer(state, input);
     let hits = 0;
     try {
       for (const expected of plan.steps) {
@@ -96,10 +98,43 @@ class Journey {
       this.trace = [];
       this.pending = undefined;
       await this.refresh();
-      return this.snapshot('changed', {hits});
+      return this.snapshot('changed', {hits, layer:'page'});
     }
     this.paths.mark(plan, true);
-    return this.snapshot('reused', {hits});
+    return this.snapshot('reused', {hits, layer:'page'});
+  }
+
+  async transfer(entry, input) {
+    const methods = this.paths.patterns(entry.url, this.goal);
+    const plan = choose(methods, entry.controls, this.goal, input);
+    if (!plan.control) return this.snapshot(plan.ambiguous ? 'ambiguous' : 'miss');
+    const {layer, pattern, symbols} = plan;
+    const trace = [];
+    try {
+      for (const [i, symbol] of symbols.entries()) {
+        const next = i === 0 ? plan : bind(symbols.slice(i), this.bound.state.controls,
+          this.goal, input, trace[0].control);
+        if (!next.control) throw new Failure('Missing or ambiguous transfer control');
+        if (symbols[i-1] === 'expand' && next.control.disclosure !== trace[i-1].control.name)
+          throw new Failure('Link outside the expanded section');
+        const step = await this.perform(next.control, next.action, input);
+        if (!confirmed(symbol, step)) throw new Failure('Unverified transfer step');
+        trace.push(step);
+      }
+      if (trace.at(-1).heading !== this.goal || !present(this.bound.state, this.goal))
+        throw new Failure('Unverified transfer destination');
+    } catch {
+      // An action may already have happened. Do not try a different pattern
+      // or let an uncertain trace join subsequent manual observations.
+      this.paths.stop(entry.url, this.goal);
+      this.pending = undefined;
+      await this.refresh();
+      return this.snapshot('changed', {layer, pattern, hits:trace.length});
+    }
+    // A verified transfer can short-cut this particular visit in future, but
+    // cannot train the next site or teach a method from its own predictions.
+    this.paths.learn(trace, this.goal, {automated:true, linkInput:input});
+    return this.snapshot('reused', {layer, pattern, hits:trace.length});
   }
 
   async perform(control, action, input) {

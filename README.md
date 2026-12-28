@@ -28,7 +28,7 @@ The package includes Playwright and the compiled Rust runtime. It uses an instal
 This preview is not published on the npm registry. Use a `.tgz` from the [package build](.github/workflows/standalone.yml) or build one below. Match the filename to `node -p 'process.platform + "-" + process.arch'`. This example uses Apple Silicon.
 
 ```sh
-npm install -g ./pagereflex-0.1.0-dev.2-darwin-arm64.tgz
+npm install -g ./pagereflex-0.1.0-dev.3-darwin-arm64.tgz
 pagereflex doctor
 ```
 
@@ -74,6 +74,8 @@ Look for **`Live visit #1`** followed by **`Live visit #2`**. The counter change
 
 **What if the input changes?** A [second example](tests/standalone/journey.test.js) searches for `Alpha10` and `Beta20` on a local document index. Once both searches establish the same pattern, another agent session can request `Gamma30` with `goal` and `input` set to `Gamma30`. PageReflex looks up the new document and checks its heading.
 
+**What about a new site?** After two origins independently demonstrate a method with different target headings, PageReflex can try the same method on a new origin. For example, it can expand a section and follow the matching link. It checks the local controls and heading before saving an exact path for the new site. See [transfer settings](docs/standalone.md#reusing-a-method-on-a-new-site) and [cold-start trials](docs/results/transfer-2026-12-28.md).
+
 ### Connect your agent
 
 Use the CLI directly or add this local MCP server to your client. Replace the example origin with a site you authorize. Repeat `--allow-origin` for additional sites.
@@ -98,7 +100,7 @@ Use the CLI directly or add this local MCP server to your client. Replace the ex
 ## Scope and privacy
 
 - **What it sees.** Learning covers actions sent through PageReflex. It does not monitor your personal browser or activity in unrelated tools.
-- **What it reuses.** Ordinary links and supported read-only controls can work across sites without site-specific scripts. Routes stay scoped to their workspace, site, and starting URL. This preview [learns paths](runtime/paths.js) of up to 12 steps with at most one input value. The separate `quote` tool and product-oriented `wiki` experiments have narrower requirements.
+- **What it reuses.** Exact paths stay scoped to their workspace, origin and starting URL, with up to 12 steps and one input value. When a path is missing, PageReflex can rebind a [method](runtime/transfer.js) of up to three steps from another entry or site. Set `PAGEREFLEX_TRANSFER=site` for local methods or `off` for page paths only. The separate `quote` tool and product-oriented `wiki` experiments have narrower requirements.
 - **Where it stops.** Use public guest pages suitable for same-origin GET requests. Sites that need logins, cross-origin resources, or writes may fail. Keep secrets out of URLs and inputs. A remembered action never grants permission to perform a transaction.
 - **Where memory lives.** PageReflex uses `~/.pagereflex` by default. The route database stores action types and fingerprints of controls, URLs, and inputs. Give unrelated projects different `PAGEREFLEX_HOME` directories. Set `PAGEREFLEX_MEMORY=off` to disable general route learning and reuse.
 

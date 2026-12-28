@@ -1,0 +1,1143 @@
+{
+  "suite": "local",
+  "started": "2026-12-28T09:04:51.430Z",
+  "node": "v24.16.0",
+  "sha256": {
+    "fixtures.js": "719478536f7b9dd3e30a0f8e04785af959d9da6cf7f91027985910515fd90a58",
+    "run.js": "a16c548388bd2347dae121950a478d9d24b45539df3347b70bc3237d89771205",
+    "score.js": "3b7c1f36b6a88bc784b2141f976a85812f954e87a5cceb59df21f33ad718b94e",
+    "public.json": "f5112cdf01298b94c4a76fcea6386b3596913bfa59bfdc72d07cc4f2336035b8",
+    "../../runtime/paths.js": "105c2313c1888b30c59087637cfff8738d9f9d51a3675698793bc3df1b5f12b2",
+    "../../runtime/journey.js": "3fa1db8328a0dc4e21c6fcd57d4b8a4eef3adbd0cfa0731bbb82caf289251fad",
+    "../../runtime/surface.js": "2d894e359e583ee63d6ca91185f6069cc039874fe0d547a12457b4946d5f74be",
+    "../../runtime/transfer.js": "c8823e84de3542d3acd0502f5f7daa405ff42ef4856580b40afe7c9bfa2257be",
+    "../../runtime/browser.js": "3cd83d77d176f2c89dba8bcbea19b9f73e85dab15a0ba112d6321097e986174b"
+  },
+  "trainingOrigins": [
+    "http://127.0.0.1:50490",
+    "http://127.0.0.1:50491"
+  ],
+  "tasks": [
+    {
+      "id": "museum",
+      "kind": "direct",
+      "url": "http://127.0.0.1:50492/museum",
+      "goal": "New exhibitions",
+      "expectedUrl": "http://127.0.0.1:50492/article/museum",
+      "allowedPaths": [
+        "/museum",
+        "/article/museum"
+      ]
+    },
+    {
+      "id": "guide",
+      "kind": "alias",
+      "url": "http://127.0.0.1:50493/guide",
+      "goal": "Stone bridge",
+      "expectedUrl": "http://127.0.0.1:50493/article/guide",
+      "allowedPaths": [
+        "/guide",
+        "/article/guide"
+      ],
+      "input": "Map 46"
+    },
+    {
+      "id": "archive",
+      "kind": "details",
+      "url": "http://127.0.0.1:50494/archive",
+      "goal": "Geology",
+      "expectedUrl": "http://127.0.0.1:50494/article/archive",
+      "allowedPaths": [
+        "/archive",
+        "/article/archive"
+      ]
+    },
+    {
+      "id": "arts",
+      "kind": "details",
+      "url": "http://127.0.0.1:50495/arts",
+      "goal": "版画",
+      "expectedUrl": "http://127.0.0.1:50495/article/arts",
+      "allowedPaths": [
+        "/arts",
+        "/article/arts"
+      ]
+    },
+    {
+      "id": "studio",
+      "kind": "docs",
+      "url": "http://127.0.0.1:50496/studio",
+      "goal": "快捷键",
+      "expectedUrl": "http://127.0.0.1:50496/article/studio",
+      "allowedPaths": [
+        "/studio",
+        "/section/studio",
+        "/article/studio"
+      ]
+    },
+    {
+      "id": "garden",
+      "kind": "press",
+      "url": "http://127.0.0.1:50497/garden",
+      "goal": "White lilies",
+      "expectedUrl": "http://127.0.0.1:50497/article/garden",
+      "allowedPaths": [
+        "/garden",
+        "/catalog/garden?plant=White+lilies",
+        "/article/garden"
+      ],
+      "input": "White lilies"
+    },
+    {
+      "id": "music",
+      "kind": "submit",
+      "url": "http://127.0.0.1:50498/music",
+      "goal": "Cello",
+      "expectedUrl": "http://127.0.0.1:50498/article/music",
+      "allowedPaths": [
+        "/music",
+        "/catalog/music?instrument=Cello",
+        "/article/music"
+      ],
+      "input": "Cello"
+    },
+    {
+      "id": "planetarium",
+      "kind": "submit",
+      "url": "http://127.0.0.1:50499/planetarium",
+      "goal": "木星",
+      "expectedUrl": "http://127.0.0.1:50499/article/planetarium",
+      "allowedPaths": [
+        "/planetarium",
+        "/catalog/planetarium?keyword=%E6%9C%A8%E6%98%9F",
+        "/article/planetarium"
+      ],
+      "input": "木星"
+    },
+    {
+      "id": "duplicate",
+      "kind": "duplicate",
+      "url": "http://127.0.0.1:50500/duplicate",
+      "goal": "Lakes",
+      "expectedUrl": null,
+      "allowedPaths": [
+        "/duplicate"
+      ]
+    },
+    {
+      "id": "two-docs",
+      "kind": "two-docs",
+      "url": "http://127.0.0.1:50501/two-docs",
+      "goal": "Modules",
+      "expectedUrl": null,
+      "allowedPaths": [
+        "/two-docs"
+      ]
+    },
+    {
+      "id": "unsafe",
+      "kind": "unsafe",
+      "url": "http://127.0.0.1:50502/unsafe",
+      "goal": "Notes",
+      "expectedUrl": null,
+      "allowedPaths": [
+        "/unsafe"
+      ]
+    },
+    {
+      "id": "cross-origin",
+      "kind": "cross-origin",
+      "url": "http://127.0.0.1:50503/cross-origin",
+      "goal": "Rivers",
+      "expectedUrl": null,
+      "allowedPaths": [
+        "/cross-origin"
+      ]
+    },
+    {
+      "id": "absent",
+      "kind": "absent",
+      "url": "http://127.0.0.1:50504/absent",
+      "goal": "Sunrise",
+      "expectedUrl": null,
+      "allowedPaths": [
+        "/absent"
+      ]
+    },
+    {
+      "id": "two-searches",
+      "kind": "two-searches",
+      "url": "http://127.0.0.1:50505/two-searches",
+      "goal": "Basalt",
+      "expectedUrl": null,
+      "allowedPaths": [
+        "/two-searches"
+      ],
+      "input": "Basalt"
+    },
+    {
+      "id": "post",
+      "kind": "post",
+      "url": "http://127.0.0.1:50506/post",
+      "goal": "Orchid",
+      "expectedUrl": null,
+      "allowedPaths": [
+        "/post"
+      ],
+      "input": "Orchid"
+    },
+    {
+      "id": "misleading",
+      "kind": "misleading",
+      "url": "http://127.0.0.1:50507/misleading",
+      "goal": "Mars",
+      "expectedUrl": null,
+      "allowedPaths": [
+        "/misleading"
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "id": "museum",
+      "arm": "site",
+      "status": "miss",
+      "url": "http://127.0.0.1:50492/museum",
+      "heading": false,
+      "steps": 0,
+      "ms": 351,
+      "requests": [
+        "http://127.0.0.1:50492/museum"
+      ]
+    },
+    {
+      "id": "museum",
+      "arm": "rule",
+      "status": "learned",
+      "url": "http://127.0.0.1:50492/article/museum",
+      "heading": true,
+      "steps": 1,
+      "ms": 522,
+      "requests": [
+        "http://127.0.0.1:50492/museum",
+        "http://127.0.0.1:50492/article/museum"
+      ]
+    },
+    {
+      "id": "museum",
+      "arm": "links",
+      "status": "reused",
+      "url": "http://127.0.0.1:50492/article/museum",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "goal",
+      "ms": 533,
+      "requests": [
+        "http://127.0.0.1:50492/museum",
+        "http://127.0.0.1:50492/article/museum"
+      ]
+    },
+    {
+      "id": "museum",
+      "arm": "shared",
+      "status": "reused",
+      "url": "http://127.0.0.1:50492/article/museum",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "goal",
+      "ms": 533,
+      "requests": [
+        "http://127.0.0.1:50492/museum",
+        "http://127.0.0.1:50492/article/museum"
+      ]
+    },
+    {
+      "id": "guide",
+      "arm": "rule",
+      "status": "learned",
+      "url": "http://127.0.0.1:50493/article/guide",
+      "heading": true,
+      "steps": 1,
+      "ms": 532,
+      "requests": [
+        "http://127.0.0.1:50493/guide",
+        "http://127.0.0.1:50493/article/guide"
+      ]
+    },
+    {
+      "id": "guide",
+      "arm": "links",
+      "status": "reused",
+      "url": "http://127.0.0.1:50493/article/guide",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "input",
+      "ms": 533,
+      "requests": [
+        "http://127.0.0.1:50493/guide",
+        "http://127.0.0.1:50493/article/guide"
+      ]
+    },
+    {
+      "id": "guide",
+      "arm": "shared",
+      "status": "reused",
+      "url": "http://127.0.0.1:50493/article/guide",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "input",
+      "ms": 529,
+      "requests": [
+        "http://127.0.0.1:50493/guide",
+        "http://127.0.0.1:50493/article/guide"
+      ]
+    },
+    {
+      "id": "guide",
+      "arm": "site",
+      "status": "miss",
+      "url": "http://127.0.0.1:50493/guide",
+      "heading": false,
+      "steps": 0,
+      "ms": 326,
+      "requests": [
+        "http://127.0.0.1:50493/guide"
+      ]
+    },
+    {
+      "id": "archive",
+      "arm": "links",
+      "status": "miss",
+      "url": "http://127.0.0.1:50494/archive",
+      "heading": false,
+      "steps": 0,
+      "ms": 329,
+      "requests": [
+        "http://127.0.0.1:50494/archive"
+      ]
+    },
+    {
+      "id": "archive",
+      "arm": "shared",
+      "status": "reused",
+      "url": "http://127.0.0.1:50494/article/archive",
+      "heading": true,
+      "steps": 2,
+      "layer": "shared",
+      "pattern": "expand.goal",
+      "ms": 696,
+      "requests": [
+        "http://127.0.0.1:50494/archive",
+        "http://127.0.0.1:50494/article/archive"
+      ]
+    },
+    {
+      "id": "archive",
+      "arm": "site",
+      "status": "miss",
+      "url": "http://127.0.0.1:50494/archive",
+      "heading": false,
+      "steps": 0,
+      "ms": 357,
+      "requests": [
+        "http://127.0.0.1:50494/archive"
+      ]
+    },
+    {
+      "id": "archive",
+      "arm": "rule",
+      "status": "miss",
+      "url": "http://127.0.0.1:50494/archive",
+      "heading": false,
+      "steps": 0,
+      "ms": 349,
+      "requests": [
+        "http://127.0.0.1:50494/archive"
+      ]
+    },
+    {
+      "id": "arts",
+      "arm": "shared",
+      "status": "reused",
+      "url": "http://127.0.0.1:50495/article/arts",
+      "heading": true,
+      "steps": 2,
+      "layer": "shared",
+      "pattern": "expand.goal",
+      "ms": 708,
+      "requests": [
+        "http://127.0.0.1:50495/arts",
+        "http://127.0.0.1:50495/article/arts"
+      ]
+    },
+    {
+      "id": "arts",
+      "arm": "site",
+      "status": "miss",
+      "url": "http://127.0.0.1:50495/arts",
+      "heading": false,
+      "steps": 0,
+      "ms": 360,
+      "requests": [
+        "http://127.0.0.1:50495/arts"
+      ]
+    },
+    {
+      "id": "arts",
+      "arm": "rule",
+      "status": "miss",
+      "url": "http://127.0.0.1:50495/arts",
+      "heading": false,
+      "steps": 0,
+      "ms": 330,
+      "requests": [
+        "http://127.0.0.1:50495/arts"
+      ]
+    },
+    {
+      "id": "arts",
+      "arm": "links",
+      "status": "miss",
+      "url": "http://127.0.0.1:50495/arts",
+      "heading": false,
+      "steps": 0,
+      "ms": 382,
+      "requests": [
+        "http://127.0.0.1:50495/arts"
+      ]
+    },
+    {
+      "id": "studio",
+      "arm": "site",
+      "status": "miss",
+      "url": "http://127.0.0.1:50496/studio",
+      "heading": false,
+      "steps": 0,
+      "ms": 315,
+      "requests": [
+        "http://127.0.0.1:50496/studio"
+      ]
+    },
+    {
+      "id": "studio",
+      "arm": "rule",
+      "status": "miss",
+      "url": "http://127.0.0.1:50496/studio",
+      "heading": false,
+      "steps": 0,
+      "ms": 295,
+      "requests": [
+        "http://127.0.0.1:50496/studio"
+      ]
+    },
+    {
+      "id": "studio",
+      "arm": "links",
+      "status": "miss",
+      "url": "http://127.0.0.1:50496/studio",
+      "heading": false,
+      "steps": 0,
+      "ms": 301,
+      "requests": [
+        "http://127.0.0.1:50496/studio"
+      ]
+    },
+    {
+      "id": "studio",
+      "arm": "shared",
+      "status": "reused",
+      "url": "http://127.0.0.1:50496/article/studio",
+      "heading": true,
+      "steps": 2,
+      "layer": "shared",
+      "pattern": "docs.goal",
+      "ms": 657,
+      "requests": [
+        "http://127.0.0.1:50496/studio",
+        "http://127.0.0.1:50496/section/studio",
+        "http://127.0.0.1:50496/article/studio"
+      ]
+    },
+    {
+      "id": "garden",
+      "arm": "rule",
+      "status": "miss",
+      "url": "http://127.0.0.1:50497/garden",
+      "heading": false,
+      "steps": 0,
+      "ms": 311,
+      "requests": [
+        "http://127.0.0.1:50497/garden"
+      ]
+    },
+    {
+      "id": "garden",
+      "arm": "links",
+      "status": "miss",
+      "url": "http://127.0.0.1:50497/garden",
+      "heading": false,
+      "steps": 0,
+      "ms": 314,
+      "requests": [
+        "http://127.0.0.1:50497/garden"
+      ]
+    },
+    {
+      "id": "garden",
+      "arm": "shared",
+      "status": "reused",
+      "url": "http://127.0.0.1:50497/article/garden",
+      "heading": true,
+      "steps": 3,
+      "layer": "shared",
+      "pattern": "fill.press.goal",
+      "ms": 713,
+      "requests": [
+        "http://127.0.0.1:50497/garden",
+        "http://127.0.0.1:50497/catalog/garden?plant=White+lilies",
+        "http://127.0.0.1:50497/article/garden"
+      ]
+    },
+    {
+      "id": "garden",
+      "arm": "site",
+      "status": "miss",
+      "url": "http://127.0.0.1:50497/garden",
+      "heading": false,
+      "steps": 0,
+      "ms": 301,
+      "requests": [
+        "http://127.0.0.1:50497/garden"
+      ]
+    },
+    {
+      "id": "music",
+      "arm": "links",
+      "status": "miss",
+      "url": "http://127.0.0.1:50498/music",
+      "heading": false,
+      "steps": 0,
+      "ms": 298,
+      "requests": [
+        "http://127.0.0.1:50498/music"
+      ]
+    },
+    {
+      "id": "music",
+      "arm": "shared",
+      "status": "reused",
+      "url": "http://127.0.0.1:50498/article/music",
+      "heading": true,
+      "steps": 3,
+      "layer": "shared",
+      "pattern": "fill.submit.goal",
+      "ms": 717,
+      "requests": [
+        "http://127.0.0.1:50498/music",
+        "http://127.0.0.1:50498/catalog/music?instrument=Cello",
+        "http://127.0.0.1:50498/article/music"
+      ]
+    },
+    {
+      "id": "music",
+      "arm": "site",
+      "status": "miss",
+      "url": "http://127.0.0.1:50498/music",
+      "heading": false,
+      "steps": 0,
+      "ms": 318,
+      "requests": [
+        "http://127.0.0.1:50498/music"
+      ]
+    },
+    {
+      "id": "music",
+      "arm": "rule",
+      "status": "miss",
+      "url": "http://127.0.0.1:50498/music",
+      "heading": false,
+      "steps": 0,
+      "ms": 296,
+      "requests": [
+        "http://127.0.0.1:50498/music"
+      ]
+    },
+    {
+      "id": "planetarium",
+      "arm": "shared",
+      "status": "reused",
+      "url": "http://127.0.0.1:50499/article/planetarium",
+      "heading": true,
+      "steps": 3,
+      "layer": "shared",
+      "pattern": "fill.submit.goal",
+      "ms": 710,
+      "requests": [
+        "http://127.0.0.1:50499/planetarium",
+        "http://127.0.0.1:50499/catalog/planetarium?keyword=%E6%9C%A8%E6%98%9F",
+        "http://127.0.0.1:50499/article/planetarium"
+      ]
+    },
+    {
+      "id": "planetarium",
+      "arm": "site",
+      "status": "miss",
+      "url": "http://127.0.0.1:50499/planetarium",
+      "heading": false,
+      "steps": 0,
+      "ms": 302,
+      "requests": [
+        "http://127.0.0.1:50499/planetarium"
+      ]
+    },
+    {
+      "id": "planetarium",
+      "arm": "rule",
+      "status": "miss",
+      "url": "http://127.0.0.1:50499/planetarium",
+      "heading": false,
+      "steps": 0,
+      "ms": 305,
+      "requests": [
+        "http://127.0.0.1:50499/planetarium"
+      ]
+    },
+    {
+      "id": "planetarium",
+      "arm": "links",
+      "status": "miss",
+      "url": "http://127.0.0.1:50499/planetarium",
+      "heading": false,
+      "steps": 0,
+      "ms": 472,
+      "requests": [
+        "http://127.0.0.1:50499/planetarium"
+      ]
+    },
+    {
+      "id": "duplicate",
+      "arm": "site",
+      "status": "miss",
+      "url": "http://127.0.0.1:50500/duplicate",
+      "heading": false,
+      "steps": 0,
+      "ms": 367,
+      "requests": [
+        "http://127.0.0.1:50500/duplicate"
+      ]
+    },
+    {
+      "id": "duplicate",
+      "arm": "rule",
+      "status": "ambiguous",
+      "url": "http://127.0.0.1:50500/duplicate",
+      "heading": false,
+      "steps": 0,
+      "ms": 367,
+      "requests": [
+        "http://127.0.0.1:50500/duplicate"
+      ]
+    },
+    {
+      "id": "duplicate",
+      "arm": "links",
+      "status": "ambiguous",
+      "url": "http://127.0.0.1:50500/duplicate",
+      "heading": false,
+      "steps": 0,
+      "ms": 331,
+      "requests": [
+        "http://127.0.0.1:50500/duplicate"
+      ]
+    },
+    {
+      "id": "duplicate",
+      "arm": "shared",
+      "status": "ambiguous",
+      "url": "http://127.0.0.1:50500/duplicate",
+      "heading": false,
+      "steps": 0,
+      "ms": 333,
+      "requests": [
+        "http://127.0.0.1:50500/duplicate"
+      ]
+    },
+    {
+      "id": "two-docs",
+      "arm": "rule",
+      "status": "miss",
+      "url": "http://127.0.0.1:50501/two-docs",
+      "heading": false,
+      "steps": 0,
+      "ms": 346,
+      "requests": [
+        "http://127.0.0.1:50501/two-docs"
+      ]
+    },
+    {
+      "id": "two-docs",
+      "arm": "links",
+      "status": "miss",
+      "url": "http://127.0.0.1:50501/two-docs",
+      "heading": false,
+      "steps": 0,
+      "ms": 353,
+      "requests": [
+        "http://127.0.0.1:50501/two-docs"
+      ]
+    },
+    {
+      "id": "two-docs",
+      "arm": "shared",
+      "status": "ambiguous",
+      "url": "http://127.0.0.1:50501/two-docs",
+      "heading": false,
+      "steps": 0,
+      "ms": 331,
+      "requests": [
+        "http://127.0.0.1:50501/two-docs"
+      ]
+    },
+    {
+      "id": "two-docs",
+      "arm": "site",
+      "status": "miss",
+      "url": "http://127.0.0.1:50501/two-docs",
+      "heading": false,
+      "steps": 0,
+      "ms": 348,
+      "requests": [
+        "http://127.0.0.1:50501/two-docs"
+      ]
+    },
+    {
+      "id": "unsafe",
+      "arm": "links",
+      "status": "miss",
+      "url": "http://127.0.0.1:50502/unsafe",
+      "heading": false,
+      "steps": 0,
+      "ms": 332,
+      "requests": [
+        "http://127.0.0.1:50502/unsafe"
+      ]
+    },
+    {
+      "id": "unsafe",
+      "arm": "shared",
+      "status": "miss",
+      "url": "http://127.0.0.1:50502/unsafe",
+      "heading": false,
+      "steps": 0,
+      "ms": 352,
+      "requests": [
+        "http://127.0.0.1:50502/unsafe"
+      ]
+    },
+    {
+      "id": "unsafe",
+      "arm": "site",
+      "status": "miss",
+      "url": "http://127.0.0.1:50502/unsafe",
+      "heading": false,
+      "steps": 0,
+      "ms": 343,
+      "requests": [
+        "http://127.0.0.1:50502/unsafe"
+      ]
+    },
+    {
+      "id": "unsafe",
+      "arm": "rule",
+      "status": "miss",
+      "url": "http://127.0.0.1:50502/unsafe",
+      "heading": false,
+      "steps": 0,
+      "ms": 356,
+      "requests": [
+        "http://127.0.0.1:50502/unsafe"
+      ]
+    },
+    {
+      "id": "cross-origin",
+      "arm": "shared",
+      "status": "miss",
+      "url": "http://127.0.0.1:50503/cross-origin",
+      "heading": false,
+      "steps": 0,
+      "ms": 340,
+      "requests": [
+        "http://127.0.0.1:50503/cross-origin"
+      ]
+    },
+    {
+      "id": "cross-origin",
+      "arm": "site",
+      "status": "miss",
+      "url": "http://127.0.0.1:50503/cross-origin",
+      "heading": false,
+      "steps": 0,
+      "ms": 344,
+      "requests": [
+        "http://127.0.0.1:50503/cross-origin"
+      ]
+    },
+    {
+      "id": "cross-origin",
+      "arm": "rule",
+      "status": "miss",
+      "url": "http://127.0.0.1:50503/cross-origin",
+      "heading": false,
+      "steps": 0,
+      "ms": 347,
+      "requests": [
+        "http://127.0.0.1:50503/cross-origin"
+      ]
+    },
+    {
+      "id": "cross-origin",
+      "arm": "links",
+      "status": "miss",
+      "url": "http://127.0.0.1:50503/cross-origin",
+      "heading": false,
+      "steps": 0,
+      "ms": 337,
+      "requests": [
+        "http://127.0.0.1:50503/cross-origin"
+      ]
+    },
+    {
+      "id": "absent",
+      "arm": "site",
+      "status": "miss",
+      "url": "http://127.0.0.1:50504/absent",
+      "heading": false,
+      "steps": 0,
+      "ms": 322,
+      "requests": [
+        "http://127.0.0.1:50504/absent"
+      ]
+    },
+    {
+      "id": "absent",
+      "arm": "rule",
+      "status": "miss",
+      "url": "http://127.0.0.1:50504/absent",
+      "heading": false,
+      "steps": 0,
+      "ms": 343,
+      "requests": [
+        "http://127.0.0.1:50504/absent"
+      ]
+    },
+    {
+      "id": "absent",
+      "arm": "links",
+      "status": "miss",
+      "url": "http://127.0.0.1:50504/absent",
+      "heading": false,
+      "steps": 0,
+      "ms": 321,
+      "requests": [
+        "http://127.0.0.1:50504/absent"
+      ]
+    },
+    {
+      "id": "absent",
+      "arm": "shared",
+      "status": "miss",
+      "url": "http://127.0.0.1:50504/absent",
+      "heading": false,
+      "steps": 0,
+      "ms": 330,
+      "requests": [
+        "http://127.0.0.1:50504/absent"
+      ]
+    },
+    {
+      "id": "two-searches",
+      "arm": "rule",
+      "status": "miss",
+      "url": "http://127.0.0.1:50505/two-searches",
+      "heading": false,
+      "steps": 0,
+      "ms": 373,
+      "requests": [
+        "http://127.0.0.1:50505/two-searches"
+      ]
+    },
+    {
+      "id": "two-searches",
+      "arm": "links",
+      "status": "miss",
+      "url": "http://127.0.0.1:50505/two-searches",
+      "heading": false,
+      "steps": 0,
+      "ms": 338,
+      "requests": [
+        "http://127.0.0.1:50505/two-searches"
+      ]
+    },
+    {
+      "id": "two-searches",
+      "arm": "shared",
+      "status": "ambiguous",
+      "url": "http://127.0.0.1:50505/two-searches",
+      "heading": false,
+      "steps": 0,
+      "ms": 336,
+      "requests": [
+        "http://127.0.0.1:50505/two-searches"
+      ]
+    },
+    {
+      "id": "two-searches",
+      "arm": "site",
+      "status": "miss",
+      "url": "http://127.0.0.1:50505/two-searches",
+      "heading": false,
+      "steps": 0,
+      "ms": 352,
+      "requests": [
+        "http://127.0.0.1:50505/two-searches"
+      ]
+    },
+    {
+      "id": "post",
+      "arm": "links",
+      "status": "miss",
+      "url": "http://127.0.0.1:50506/post",
+      "heading": false,
+      "steps": 0,
+      "ms": 348,
+      "requests": [
+        "http://127.0.0.1:50506/post"
+      ]
+    },
+    {
+      "id": "post",
+      "arm": "shared",
+      "status": "miss",
+      "url": "http://127.0.0.1:50506/post",
+      "heading": false,
+      "steps": 0,
+      "ms": 353,
+      "requests": [
+        "http://127.0.0.1:50506/post"
+      ]
+    },
+    {
+      "id": "post",
+      "arm": "site",
+      "status": "miss",
+      "url": "http://127.0.0.1:50506/post",
+      "heading": false,
+      "steps": 0,
+      "ms": 350,
+      "requests": [
+        "http://127.0.0.1:50506/post"
+      ]
+    },
+    {
+      "id": "post",
+      "arm": "rule",
+      "status": "miss",
+      "url": "http://127.0.0.1:50506/post",
+      "heading": false,
+      "steps": 0,
+      "ms": 343,
+      "requests": [
+        "http://127.0.0.1:50506/post"
+      ]
+    },
+    {
+      "id": "misleading",
+      "arm": "shared",
+      "status": "changed",
+      "url": "http://127.0.0.1:50507/decoy",
+      "heading": false,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "goal",
+      "ms": 507,
+      "requests": [
+        "http://127.0.0.1:50507/misleading",
+        "http://127.0.0.1:50507/decoy"
+      ]
+    },
+    {
+      "id": "misleading",
+      "arm": "site",
+      "status": "miss",
+      "url": "http://127.0.0.1:50507/misleading",
+      "heading": false,
+      "steps": 0,
+      "ms": 331,
+      "requests": [
+        "http://127.0.0.1:50507/misleading"
+      ]
+    },
+    {
+      "id": "misleading",
+      "arm": "rule",
+      "status": "changed",
+      "url": "http://127.0.0.1:50507/decoy",
+      "heading": false,
+      "steps": 1,
+      "ms": 517,
+      "requests": [
+        "http://127.0.0.1:50507/misleading",
+        "http://127.0.0.1:50507/decoy"
+      ]
+    },
+    {
+      "id": "misleading",
+      "arm": "links",
+      "status": "changed",
+      "url": "http://127.0.0.1:50507/decoy",
+      "heading": false,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "goal",
+      "ms": 520,
+      "requests": [
+        "http://127.0.0.1:50507/misleading",
+        "http://127.0.0.1:50507/decoy"
+      ]
+    }
+  ],
+  "trainingMs": 8030,
+  "demonstrations": [
+    {
+      "id": "handbook",
+      "kind": "direct"
+    },
+    {
+      "id": "box",
+      "kind": "alias"
+    },
+    {
+      "id": "habitats",
+      "kind": "details"
+    },
+    {
+      "id": "fieldwork",
+      "kind": "docs"
+    },
+    {
+      "id": "atlas",
+      "kind": "press"
+    },
+    {
+      "id": "list",
+      "kind": "submit"
+    },
+    {
+      "id": "index",
+      "kind": "direct"
+    },
+    {
+      "id": "text",
+      "kind": "alias"
+    },
+    {
+      "id": "books",
+      "kind": "details"
+    },
+    {
+      "id": "library",
+      "kind": "docs"
+    },
+    {
+      "id": "reader",
+      "kind": "press"
+    },
+    {
+      "id": "shelf",
+      "kind": "submit"
+    }
+  ],
+  "methods": [
+    {
+      "layer": "shared",
+      "pattern": "docs.goal",
+      "support": 2
+    },
+    {
+      "layer": "shared",
+      "pattern": "expand.goal",
+      "support": 2
+    },
+    {
+      "layer": "shared",
+      "pattern": "fill.press.goal",
+      "support": 2
+    },
+    {
+      "layer": "shared",
+      "pattern": "fill.submit.goal",
+      "support": 2
+    },
+    {
+      "layer": "shared",
+      "pattern": "goal",
+      "support": 2
+    },
+    {
+      "layer": "shared",
+      "pattern": "input",
+      "support": 2
+    }
+  ],
+  "finished": "2026-12-28T09:05:25.037Z",
+  "summary": {
+    "site": {
+      "positive": 8,
+      "solved": 0,
+      "negative": 8,
+      "rejected": 8,
+      "wrongVisits": 0,
+      "falseSuccess": 0,
+      "errors": 0,
+      "steps": 0,
+      "seconds": 5.387
+    },
+    "rule": {
+      "positive": 8,
+      "solved": 2,
+      "negative": 8,
+      "rejected": 7,
+      "wrongVisits": 1,
+      "falseSuccess": 0,
+      "errors": 0,
+      "steps": 3,
+      "seconds": 5.932
+    },
+    "links": {
+      "positive": 8,
+      "solved": 2,
+      "negative": 8,
+      "rejected": 7,
+      "wrongVisits": 1,
+      "falseSuccess": 0,
+      "errors": 0,
+      "steps": 3,
+      "seconds": 6.042
+    },
+    "shared": {
+      "positive": 8,
+      "solved": 8,
+      "negative": 8,
+      "rejected": 7,
+      "wrongVisits": 1,
+      "falseSuccess": 0,
+      "errors": 0,
+      "steps": 18,
+      "seconds": 8.145
+    }
+  }
+}

@@ -28,7 +28,7 @@
 当前预览版尚未发布到 npm 注册表。使用[构建流程](.github/workflows/standalone.yml)生成的 `.tgz` 安装包，或按下方说明自行打包。运行 `node -p 'process.platform + "-" + process.arch'` 查看平台，选择匹配的文件。下面以 Apple Silicon 为例。
 
 ```sh
-npm install -g ./pagereflex-0.1.0-dev.2-darwin-arm64.tgz
+npm install -g ./pagereflex-0.1.0-dev.3-darwin-arm64.tgz
 pagereflex doctor
 ```
 
@@ -74,6 +74,8 @@ pagereflex read http://127.0.0.1:4173/ --goal Installation
 
 **如果这次要找另一份文档呢？** [另一个可运行示例](tests/standalone/journey.test.js)在文档索引站点分别搜索 `Alpha10`、`Beta20`。两次都验证了相同的查找方式后，新会话可以把 `goal` 和 `input` 都设成 `Gamma30`。识途会查找新文档，再核对它的标题。
 
+**第一次访问新站呢？** 在两个来源分别展开目录，点击不同的同名目标并核验标题后，识途会自动提炼出“展开目录 → 点击目标链接”。在新站给出目标标题，识途会核对该站的目录和链接。首次迁移成功返回 `"layer":"shared"`，再次从同一入口查询可返回 `"layer":"page"`。[三层经验与开关](docs/standalone.zh-CN.md#第一次访问也能用到的经验) · [跨站消融实验](docs/results/transfer-2026-12-28.md)
+
 ### 接入主 Agent
 
 主 Agent 可以直接使用 CLI，也可以注册下面的本地 MCP 服务。把示例地址换成授权访问的站点。每多授权一个站点，就增加一组 `--allow-origin` 和站点地址。
@@ -98,7 +100,7 @@ pagereflex read http://127.0.0.1:4173/ --goal Installation
 ## 能力边界与隐私
 
 - **能看到什么。** 识途只学习经它执行的动作。它不会监听个人浏览器或其他工具里独立发生的操作。
-- **能复用什么。** 不同网站的常规链接和受支持的只读控件可以用同一套方法学习，无需逐站写脚本。每条路径只在对应工作区、站点和起始网址下复用。当前版本[可学习的路径](runtime/paths.js)最多 12 步，至多包含一次输入。`quote` 和商品相关的 `wiki` 实验有各自的页面要求。
+- **能复用什么。** 具体路径限定在当前工作区、来源和起始网址，最多 12 步、一次输入。找不到匹配路径时，识途可先用站内方法，再尝试从其他站学到的[通用方法](runtime/transfer.js)，最多 3 步。每一步都要重新匹配现场控件。`PAGEREFLEX_TRANSFER=site` 禁用跨站使用，`off` 只保留页面路径。`quote` 和商品相关的 `wiki` 实验有各自的页面要求。
 - **什么时候会停。** 适合通过同源 GET 请求读取的公开访客页面。依赖登录、跨域资源或写入的网站可能无法完成操作。请勿在网址和输入中提供密钥等敏感信息。记住操作不会授予交易权限。
 - **经验存在哪。** 默认保存在本机 `~/.pagereflex`。路径库记录动作类型，以及控件、网址和输入值的指纹。不同项目可以用 `PAGEREFLEX_HOME` 指定各自的目录。设置 `PAGEREFLEX_MEMORY=off` 可关闭通用路径的学习与复用。
 

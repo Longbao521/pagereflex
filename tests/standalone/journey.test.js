@@ -202,3 +202,33 @@ test('one search is exact only, and conflicting page text cannot confirm its tit
   assert.equal((await search('Oak')).status, 'changed');
   assert.equal(requests, 3);
 });
+
+test('MCP transfers a native disclosure only when the target belongs to the live section', async t => {
+  const home = await mkdtemp('/tmp/pr-accordion-');
+  t.after(() => rm(home, {recursive:true, force:true}));
+  const calls = [];
+  for (const [name, goal] of [['Topics','Science'],['Chapters','Sculpture'],['目录','地理']]) {
+    const origin = await listen(t, (req, res) => {
+      res.setHeader('Content-Type','text/html; charset=utf-8');
+      if (req.url === '/favicon.ico') return res.end();
+      calls.push(req.url);
+      if (req.url === '/item') return res.end(`<h1>${goal}</h1>`);
+      res.end(`<details><summary>${name}</summary><a href="/item">${goal}</a></details>`);
+    });
+    const call = await connect(t, home, origin);
+    const url = origin + '/';
+    if (goal !== '地理') {
+      const {session} = await call('open', {url});
+      await call('act', {session, action:'click', name});
+      await call('act', {session, action:'click', name:goal});
+      await call('act', {session, action:'close'});
+    } else {
+      const data = await call('read', {url, goal});
+      assert.equal(data.status, 'reused');
+      assert.equal(data.layer, 'shared');
+      assert.equal(data.pattern, 'expand.goal');
+      assert.equal(data.hits, 2);
+    }
+  }
+  assert.deepEqual(calls, ['/', '/item', '/', '/item', '/', '/item']);
+});

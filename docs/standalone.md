@@ -41,6 +41,16 @@ Navigation supports same-origin guest links, native disclosures, declared panels
 
 A path contains up to 12 steps and one fill or selection. The agent supplies any input again. When two different values have followed the same verified method to headings matching those values, a new value can be used as both `goal` and `input`. A repeated visit to the same object adds no independent evidence. The runtime does not infer arbitrary string substitutions. The [search test](../tests/standalone/journey.test.js) demonstrates this across MCP processes.
 
+### Reusing a method on a new site
+
+With an exact goal, the runtime first checks routes at the current entry URL (`layer: "page"`). If none match, it can apply a method verified at two different entries on this origin (`site`), then one verified on two other origins in this workspace (`shared`). Each method also requires two distinct target headings. The two sources are counted by origin, including port. Automatic copies never provide training evidence.
+
+Methods use up to three steps. Supported relations include an exact link, a native disclosure containing the desired link, a documents or guide index, and a single-field GET search with an optional matching result link. A different `input` from `goal` supplies a link label for transfer. Equal values permit a search using a unique search field. The current page supplies every control and target. No permissions carry over.
+
+For example, two ordinary visits on different sites that each expand a section and follow a link to a different matching heading can teach `expand.goal`. On a third site, the runtime checks that the requested link belongs to the disclosure and verifies the final heading. The response reports the method in `pattern`. A successful transfer saves an exact local path. A failed one stops further transfer for that entry and goal. Failed page paths also block weaker matches at the entry.
+
+Use `paths ORIGIN` to inspect `methods`. Their `support` counts distinct local entries or other origins. Forgetting a site withdraws its evidence and clears its stops. Independently verified local copies on other sites remain available. Older databases keep their page routes. Only new ordinary visits can teach transferable methods.
+
 ## Authorization, privacy and memory
 
 MCP requires one or more host-provided `--allow-origin` arguments. Origins include scheme, host and port. Each session stays on one origin even if several are allowed. CLI callers authorize the entry URL directly and can further restrict it with the same option. PageReflex permits same-origin GET requests and blocks redirects, other origins, WebSockets and service workers. Use final URLs. Sites requiring third-party assets or authentication may not load correctly.
@@ -59,6 +69,7 @@ The local SQLite file `paths.sqlite` contains keyed fingerprints, action types, 
 |---|---|
 | `PAGEREFLEX_HOME` | Memory directory, default `~/.pagereflex` |
 | `PAGEREFLEX_WORKSPACE` | Logical namespace for general routes inside that directory, default `default` |
+| `PAGEREFLEX_TRANSFER` | `shared` (default) enables all layers. `site` records evidence but only uses local routes and site methods. `off` keeps page routes only. |
 | `PAGEREFLEX_MEMORY=off` | Disable general route learning, suggestions and replay |
 | `PAGEREFLEX_CHROMIUM` | Explicit absolute browser executable path |
 | `PAGEREFLEX_OFFLINE=1` | Disable automatic browser download. Page requests still use the network |

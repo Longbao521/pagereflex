@@ -23,7 +23,7 @@ function observe(origin, nonce) {
         ![...url.searchParams].some(([k, v]) => sensitive.test(k) || risky.test(k) || risky.test(v)) && url.href;
     } catch { return false; }
   };
-  function label(n) {
+  function label(n, collapsed = false) {
     const labelled = norm(n.getAttribute('aria-labelledby')).split(' ')
       .map(id => id && doc.getElementById(id)?.innerText).filter(Boolean).join(' ');
     const caption = [...(n.labels || [])].map(el => {
@@ -33,7 +33,7 @@ function observe(origin, nonce) {
       return copy.textContent;
     }).join(' ');
     const text = n.matches('input[type=submit]') ? n.value :
-      n.matches('input,select') ? caption : n.innerText;
+      n.matches('input,select') ? caption : collapsed ? n.textContent : n.innerText;
     const aria = norm(labelled || n.getAttribute('aria-label'));
     if (aria && norm(text) && aria !== norm(text)) return '';
     return aria || norm(text || n.placeholder || n.title || n.querySelector('img')?.alt);
@@ -45,6 +45,13 @@ function observe(origin, nonce) {
   }
   function formTarget(form) {
     if (!form) return '';
+    const submits = [...form.elements].filter(n => n.type === 'submit');
+    if (submits.length > 1) return false;
+    if (submits.length) {
+      const [n] = submits, name = label(n);
+      if (!visible(n) || n.matches(':disabled') || n.closest('[aria-disabled=true]') ||
+          !name || name.length > 240 || risky.test(name)) return false;
+    }
     if (form.method !== 'get' || form.target || doc.querySelector('base[target]') ||
         [...form.elements].some(n => n.matches('[formmethod],[formaction],[formtarget],input[type=image]') ||
           (n.type === 'submit' && n.name)))
@@ -62,10 +69,20 @@ function observe(origin, nonce) {
       const target = safeURL(n.href);
       if (!target || doc.querySelector('base[target]') || n.hasAttribute('download') || n.hasAttribute('ping') || (n.target && n.target !== '_self'))
         return;
-      return {...base, role: 'link', kind: 'link', target};
+      const summary = n.closest('details')?.querySelector(':scope > summary');
+      return {...base, role: 'link', kind: 'link', target, disclosure: summary ? label(summary) : null};
     }
-    if (n.matches('summary') && n.parentElement?.matches('details'))
-      return {...base, role: 'button', kind: 'details', expanded: String(n.parentElement.open)};
+    if (n.matches('summary') && n.parentElement?.matches('details')) {
+      // Only expand a native disclosure if the requested link is inside it.
+      // These labels stay in the private observation, never the public snapshot.
+      const details = n.parentElement;
+      const reveals = details.open ? [] : [...details.querySelectorAll('a[href]')]
+        .filter(a => a.closest('details') === details && safeURL(a.href) &&
+          !a.closest('[hidden],[inert],[aria-hidden=true],[aria-disabled=true]') && !a.hasAttribute('download') &&
+          !a.hasAttribute('ping') && (!a.target || a.target === '_self'))
+        .map(a => label(a, true)).filter(name => name && name.length <= 240 && !risky.test(name));
+      return {...base, role: 'button', kind: 'details', expanded: String(details.open), reveals};
+    }
     const target = formTarget(n.form);
     if (target === false) return;
     if (n.matches('select,input:not([type=submit])')) {

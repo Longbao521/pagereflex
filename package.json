@@ -1,6 +1,6 @@
 {
   "name": "pagereflex",
-  "version": "0.1.0-dev.2",
+  "version": "0.1.0-dev.3",
   "description": "A local browser runtime that learns verified navigation paths from ordinary agent actions",
   "license": "Apache-2.0",
   "type": "module",

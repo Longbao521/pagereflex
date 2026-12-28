@@ -1,0 +1,90 @@
+[
+  {
+    "id": "postgres-preface",
+    "kind": "direct",
+    "url": "https://www.postgresql.org/docs/current/",
+    "goal": "Preface",
+    "expectedUrl": "https://www.postgresql.org/docs/current/preface.html"
+  },
+  {
+    "id": "git-community",
+    "kind": "direct",
+    "url": "https://git-scm.com/docs",
+    "goal": "Community",
+    "expectedUrl": "https://git-scm.com/community"
+  },
+  {
+    "id": "rust-intro",
+    "kind": "direct",
+    "url": "https://doc.rust-lang.org/book/",
+    "goal": "Introduction",
+    "expectedUrl": "https://doc.rust-lang.org/book/ch00-00-introduction.html"
+  },
+  {
+    "id": "go-wiki",
+    "kind": "direct",
+    "url": "https://go.dev/doc/",
+    "goal": "Writing Web Applications",
+    "expectedUrl": "https://go.dev/doc/articles/wiki/"
+  },
+  {
+    "id": "ffmpeg-docs",
+    "kind": "direct",
+    "url": "https://ffmpeg.org/",
+    "goal": "Documentation",
+    "expectedUrl": "https://ffmpeg.org/documentation.html"
+  },
+  {
+    "id": "rust-hello",
+    "kind": "alias",
+    "url": "https://doc.rust-lang.org/book/",
+    "goal": "Hello, World!",
+    "expectedUrl": "https://doc.rust-lang.org/book/ch01-02-hello-world.html",
+    "input": "1.2. Hello, World!"
+  },
+  {
+    "id": "php-types",
+    "kind": "alias",
+    "url": "https://www.php.net/manual/en/",
+    "goal": "Types ¶",
+    "expectedUrl": "https://www.php.net/manual/en/language.types.php",
+    "input": "Types"
+  },
+  {
+    "id": "lua-notes",
+    "kind": "alias",
+    "url": "https://www.lua.org/docs.html",
+    "goal": "Technical Notes",
+    "expectedUrl": "https://www.lua.org/notes/",
+    "input": "Lua Technical Notes"
+  },
+  {
+    "id": "ruby-python",
+    "kind": "docs",
+    "url": "https://www.ruby-lang.org/en/",
+    "goal": "To Ruby From Python",
+    "expectedUrl": "https://www.ruby-lang.org/en/documentation/ruby-from-other-languages/to-ruby-from-python/"
+  },
+  {
+    "id": "perl-books",
+    "kind": "docs",
+    "url": "https://www.perl.org/",
+    "goal": "Books and More",
+    "expectedUrl": "https://www.perl.org/media.html"
+  },
+  {
+    "id": "cran-intro",
+    "kind": "challenge",
+    "url": "https://cran.r-project.org/manuals.html",
+    "goal": "An Introduction to R",
+    "expectedUrl": "https://cran.r-project.org/doc/manuals/r-release/R-intro.html",
+    "input": "HTML"
+  },
+  {
+    "id": "haskell-tutorial",
+    "kind": "challenge",
+    "url": "https://www.haskell.org/",
+    "goal": "A Gentle Introduction to Haskell, Version 98",
+    "expectedUrl": "https://www.haskell.org/tutorial/"
+  }
+]

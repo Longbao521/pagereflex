@@ -1,0 +1,201 @@
+{
+  "suite": "public",
+  "started": "2026-12-28T09:32:13.049Z",
+  "node": "v24.16.0",
+  "sha256": {
+    "fixtures.js": "719478536f7b9dd3e30a0f8e04785af959d9da6cf7f91027985910515fd90a58",
+    "run.js": "a16c548388bd2347dae121950a478d9d24b45539df3347b70bc3237d89771205",
+    "score.js": "3b7c1f36b6a88bc784b2141f976a85812f954e87a5cceb59df21f33ad718b94e",
+    "public.json": "66b1746dc764ce21d81ad9c88e7fb6ce42d737e593ea6a512ccc040facdb382c",
+    "../../runtime/paths.js": "105c2313c1888b30c59087637cfff8738d9f9d51a3675698793bc3df1b5f12b2",
+    "../../runtime/journey.js": "3fa1db8328a0dc4e21c6fcd57d4b8a4eef3adbd0cfa0731bbb82caf289251fad",
+    "../../runtime/surface.js": "2d894e359e583ee63d6ca91185f6069cc039874fe0d547a12457b4946d5f74be",
+    "../../runtime/transfer.js": "c8823e84de3542d3acd0502f5f7daa405ff42ef4856580b40afe7c9bfa2257be",
+    "../../runtime/browser.js": "3cd83d77d176f2c89dba8bcbea19b9f73e85dab15a0ba112d6321097e986174b"
+  },
+  "trainingOrigins": [
+    "http://127.0.0.1:56778",
+    "http://127.0.0.1:56779"
+  ],
+  "tasks": [
+    {
+      "id": "haskell-tutorial",
+      "kind": "challenge",
+      "url": "https://www.haskell.org/",
+      "goal": "A Gentle Introduction to Haskell, Version 98",
+      "expectedUrl": "https://www.haskell.org/tutorial/"
+    }
+  ],
+  "rows": [
+    {
+      "id": "haskell-tutorial",
+      "arm": "site",
+      "status": "error",
+      "url": "",
+      "heading": false,
+      "steps": 0,
+      "error": "Browser operation failed. Check Chrome, page availability and origin restrictions.",
+      "ms": 3508
+    },
+    {
+      "id": "haskell-tutorial",
+      "arm": "rule",
+      "status": "error",
+      "url": "",
+      "heading": false,
+      "steps": 0,
+      "error": "Browser operation failed. Check Chrome, page availability and origin restrictions.",
+      "ms": 3519
+    },
+    {
+      "id": "haskell-tutorial",
+      "arm": "links",
+      "status": "error",
+      "url": "",
+      "heading": false,
+      "steps": 0,
+      "error": "Browser operation failed. Check Chrome, page availability and origin restrictions.",
+      "ms": 3585
+    },
+    {
+      "id": "haskell-tutorial",
+      "arm": "shared",
+      "status": "error",
+      "url": "",
+      "heading": false,
+      "steps": 0,
+      "error": "Browser operation failed. Check Chrome, page availability and origin restrictions.",
+      "ms": 3508
+    }
+  ],
+  "trainingMs": 8140,
+  "demonstrations": [
+    {
+      "id": "handbook",
+      "kind": "direct"
+    },
+    {
+      "id": "box",
+      "kind": "alias"
+    },
+    {
+      "id": "habitats",
+      "kind": "details"
+    },
+    {
+      "id": "fieldwork",
+      "kind": "docs"
+    },
+    {
+      "id": "atlas",
+      "kind": "press"
+    },
+    {
+      "id": "list",
+      "kind": "submit"
+    },
+    {
+      "id": "index",
+      "kind": "direct"
+    },
+    {
+      "id": "text",
+      "kind": "alias"
+    },
+    {
+      "id": "books",
+      "kind": "details"
+    },
+    {
+      "id": "library",
+      "kind": "docs"
+    },
+    {
+      "id": "reader",
+      "kind": "press"
+    },
+    {
+      "id": "shelf",
+      "kind": "submit"
+    }
+  ],
+  "methods": [
+    {
+      "layer": "shared",
+      "pattern": "docs.goal",
+      "support": 2
+    },
+    {
+      "layer": "shared",
+      "pattern": "expand.goal",
+      "support": 2
+    },
+    {
+      "layer": "shared",
+      "pattern": "fill.press.goal",
+      "support": 2
+    },
+    {
+      "layer": "shared",
+      "pattern": "fill.submit.goal",
+      "support": 2
+    },
+    {
+      "layer": "shared",
+      "pattern": "goal",
+      "support": 2
+    },
+    {
+      "layer": "shared",
+      "pattern": "input",
+      "support": 2
+    }
+  ],
+  "finished": "2026-12-28T09:32:35.318Z",
+  "summary": {
+    "site": {
+      "positive": 1,
+      "solved": 0,
+      "negative": 0,
+      "rejected": 0,
+      "wrongVisits": null,
+      "falseSuccess": 0,
+      "errors": 1,
+      "steps": 0,
+      "seconds": 3.508
+    },
+    "rule": {
+      "positive": 1,
+      "solved": 0,
+      "negative": 0,
+      "rejected": 0,
+      "wrongVisits": null,
+      "falseSuccess": 0,
+      "errors": 1,
+      "steps": 0,
+      "seconds": 3.519
+    },
+    "links": {
+      "positive": 1,
+      "solved": 0,
+      "negative": 0,
+      "rejected": 0,
+      "wrongVisits": null,
+      "falseSuccess": 0,
+      "errors": 1,
+      "steps": 0,
+      "seconds": 3.585
+    },
+    "shared": {
+      "positive": 1,
+      "solved": 0,
+      "negative": 0,
+      "rejected": 0,
+      "wrongVisits": null,
+      "falseSuccess": 0,
+      "errors": 1,
+      "steps": 0,
+      "seconds": 3.508
+    }
+  }
+}

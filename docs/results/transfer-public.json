@@ -1,0 +1,712 @@
+{
+  "suite": "public",
+  "started": "2026-12-28T09:05:25.183Z",
+  "node": "v24.16.0",
+  "sha256": {
+    "fixtures.js": "719478536f7b9dd3e30a0f8e04785af959d9da6cf7f91027985910515fd90a58",
+    "run.js": "a16c548388bd2347dae121950a478d9d24b45539df3347b70bc3237d89771205",
+    "score.js": "3b7c1f36b6a88bc784b2141f976a85812f954e87a5cceb59df21f33ad718b94e",
+    "public.json": "f5112cdf01298b94c4a76fcea6386b3596913bfa59bfdc72d07cc4f2336035b8",
+    "../../runtime/paths.js": "105c2313c1888b30c59087637cfff8738d9f9d51a3675698793bc3df1b5f12b2",
+    "../../runtime/journey.js": "3fa1db8328a0dc4e21c6fcd57d4b8a4eef3adbd0cfa0731bbb82caf289251fad",
+    "../../runtime/surface.js": "2d894e359e583ee63d6ca91185f6069cc039874fe0d547a12457b4946d5f74be",
+    "../../runtime/transfer.js": "c8823e84de3542d3acd0502f5f7daa405ff42ef4856580b40afe7c9bfa2257be",
+    "../../runtime/browser.js": "3cd83d77d176f2c89dba8bcbea19b9f73e85dab15a0ba112d6321097e986174b"
+  },
+  "trainingOrigins": [
+    "http://127.0.0.1:51871",
+    "http://127.0.0.1:51872"
+  ],
+  "tasks": [
+    {
+      "id": "postgres-preface",
+      "kind": "direct",
+      "url": "https://www.postgresql.org/docs/current/",
+      "goal": "Preface",
+      "expectedUrl": "https://www.postgresql.org/docs/current/preface.html"
+    },
+    {
+      "id": "git-community",
+      "kind": "direct",
+      "url": "https://git-scm.com/docs",
+      "goal": "Community",
+      "expectedUrl": "https://git-scm.com/community"
+    },
+    {
+      "id": "rust-intro",
+      "kind": "direct",
+      "url": "https://doc.rust-lang.org/book/",
+      "goal": "Introduction",
+      "expectedUrl": "https://doc.rust-lang.org/book/ch00-00-introduction.html"
+    },
+    {
+      "id": "go-wiki",
+      "kind": "direct",
+      "url": "https://go.dev/doc/",
+      "goal": "Writing Web Applications",
+      "expectedUrl": "https://go.dev/doc/articles/wiki/"
+    },
+    {
+      "id": "ffmpeg-docs",
+      "kind": "direct",
+      "url": "https://ffmpeg.org/",
+      "goal": "Documentation",
+      "expectedUrl": "https://ffmpeg.org/documentation.html"
+    },
+    {
+      "id": "rust-hello",
+      "kind": "alias",
+      "url": "https://doc.rust-lang.org/book/",
+      "goal": "Hello, World!",
+      "expectedUrl": "https://doc.rust-lang.org/book/ch01-02-hello-world.html",
+      "input": "1.2. Hello, World!"
+    },
+    {
+      "id": "php-types",
+      "kind": "alias",
+      "url": "https://www.php.net/manual/en/",
+      "goal": "Types ¶",
+      "expectedUrl": "https://www.php.net/manual/en/language.types.php",
+      "input": "Types"
+    },
+    {
+      "id": "lua-notes",
+      "kind": "alias",
+      "url": "https://www.lua.org/docs.html",
+      "goal": "Technical Notes",
+      "expectedUrl": "https://www.lua.org/notes/",
+      "input": "Lua Technical Notes"
+    },
+    {
+      "id": "ruby-python",
+      "kind": "docs",
+      "url": "https://www.ruby-lang.org/en/",
+      "goal": "To Ruby From Python",
+      "expectedUrl": "https://www.ruby-lang.org/en/documentation/ruby-from-other-languages/to-ruby-from-python/"
+    },
+    {
+      "id": "perl-books",
+      "kind": "docs",
+      "url": "https://www.perl.org/",
+      "goal": "Books and More",
+      "expectedUrl": "https://www.perl.org/media.html"
+    },
+    {
+      "id": "cran-intro",
+      "kind": "challenge",
+      "url": "https://cran.r-project.org/manuals.html",
+      "goal": "An Introduction to R",
+      "expectedUrl": "https://cran.r-project.org/doc/manuals/r-release/R-intro.html",
+      "input": "HTML"
+    },
+    {
+      "id": "haskell-tutorial",
+      "kind": "challenge",
+      "url": "https://www.haskell.org/",
+      "goal": "A Gentle Introduction to Haskell, Version 98",
+      "expectedUrl": "https://www.haskell.org/tutorial/"
+    }
+  ],
+  "rows": [
+    {
+      "id": "postgres-preface",
+      "arm": "site",
+      "status": "miss",
+      "url": "https://www.postgresql.org/docs/current/",
+      "heading": false,
+      "steps": 0,
+      "ms": 4180
+    },
+    {
+      "id": "postgres-preface",
+      "arm": "rule",
+      "status": "learned",
+      "url": "https://www.postgresql.org/docs/current/preface.html",
+      "heading": true,
+      "steps": 1,
+      "ms": 7009
+    },
+    {
+      "id": "postgres-preface",
+      "arm": "links",
+      "status": "reused",
+      "url": "https://www.postgresql.org/docs/current/preface.html",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "goal",
+      "ms": 6829
+    },
+    {
+      "id": "postgres-preface",
+      "arm": "shared",
+      "status": "reused",
+      "url": "https://www.postgresql.org/docs/current/preface.html",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "goal",
+      "ms": 6775
+    },
+    {
+      "id": "git-community",
+      "arm": "rule",
+      "status": "learned",
+      "url": "https://git-scm.com/community",
+      "heading": true,
+      "steps": 1,
+      "ms": 2406
+    },
+    {
+      "id": "git-community",
+      "arm": "links",
+      "status": "reused",
+      "url": "https://git-scm.com/community",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "goal",
+      "ms": 2097
+    },
+    {
+      "id": "git-community",
+      "arm": "shared",
+      "status": "reused",
+      "url": "https://git-scm.com/community",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "goal",
+      "ms": 2078
+    },
+    {
+      "id": "git-community",
+      "arm": "site",
+      "status": "miss",
+      "url": "https://git-scm.com/docs",
+      "heading": false,
+      "steps": 0,
+      "ms": 1162
+    },
+    {
+      "id": "rust-intro",
+      "arm": "links",
+      "status": "reused",
+      "url": "https://doc.rust-lang.org/book/ch00-00-introduction.html",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "goal",
+      "ms": 2090
+    },
+    {
+      "id": "rust-intro",
+      "arm": "shared",
+      "status": "reused",
+      "url": "https://doc.rust-lang.org/book/ch00-00-introduction.html",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "goal",
+      "ms": 2171
+    },
+    {
+      "id": "rust-intro",
+      "arm": "site",
+      "status": "miss",
+      "url": "https://doc.rust-lang.org/book/",
+      "heading": false,
+      "steps": 0,
+      "ms": 981
+    },
+    {
+      "id": "rust-intro",
+      "arm": "rule",
+      "status": "learned",
+      "url": "https://doc.rust-lang.org/book/ch00-00-introduction.html",
+      "heading": true,
+      "steps": 1,
+      "ms": 4623
+    },
+    {
+      "id": "go-wiki",
+      "arm": "shared",
+      "status": "reused",
+      "url": "https://go.dev/doc/articles/wiki/",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "goal",
+      "ms": 3734
+    },
+    {
+      "id": "go-wiki",
+      "arm": "site",
+      "status": "miss",
+      "url": "https://go.dev/doc/",
+      "heading": false,
+      "steps": 0,
+      "ms": 2012
+    },
+    {
+      "id": "go-wiki",
+      "arm": "rule",
+      "status": "learned",
+      "url": "https://go.dev/doc/articles/wiki/",
+      "heading": true,
+      "steps": 1,
+      "ms": 3779
+    },
+    {
+      "id": "go-wiki",
+      "arm": "links",
+      "status": "reused",
+      "url": "https://go.dev/doc/articles/wiki/",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "goal",
+      "ms": 3928
+    },
+    {
+      "id": "ffmpeg-docs",
+      "arm": "site",
+      "status": "miss",
+      "url": "https://ffmpeg.org/",
+      "heading": false,
+      "steps": 0,
+      "ms": 3173
+    },
+    {
+      "id": "ffmpeg-docs",
+      "arm": "rule",
+      "status": "learned",
+      "url": "https://ffmpeg.org/documentation.html",
+      "heading": true,
+      "steps": 1,
+      "ms": 5516
+    },
+    {
+      "id": "ffmpeg-docs",
+      "arm": "links",
+      "status": "reused",
+      "url": "https://ffmpeg.org/documentation.html",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "goal",
+      "ms": 5518
+    },
+    {
+      "id": "ffmpeg-docs",
+      "arm": "shared",
+      "status": "reused",
+      "url": "https://ffmpeg.org/documentation.html",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "goal",
+      "ms": 5532
+    },
+    {
+      "id": "rust-hello",
+      "arm": "rule",
+      "status": "learned",
+      "url": "https://doc.rust-lang.org/book/ch01-02-hello-world.html",
+      "heading": true,
+      "steps": 1,
+      "ms": 1753
+    },
+    {
+      "id": "rust-hello",
+      "arm": "links",
+      "status": "reused",
+      "url": "https://doc.rust-lang.org/book/ch01-02-hello-world.html",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "input",
+      "ms": 1844
+    },
+    {
+      "id": "rust-hello",
+      "arm": "shared",
+      "status": "reused",
+      "url": "https://doc.rust-lang.org/book/ch01-02-hello-world.html",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "input",
+      "ms": 1784
+    },
+    {
+      "id": "rust-hello",
+      "arm": "site",
+      "status": "miss",
+      "url": "https://doc.rust-lang.org/book/",
+      "heading": false,
+      "steps": 0,
+      "ms": 989
+    },
+    {
+      "id": "php-types",
+      "arm": "links",
+      "status": "reused",
+      "url": "https://www.php.net/manual/en/language.types.php",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "input",
+      "ms": 2895
+    },
+    {
+      "id": "php-types",
+      "arm": "shared",
+      "status": "reused",
+      "url": "https://www.php.net/manual/en/language.types.php",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "input",
+      "ms": 2809
+    },
+    {
+      "id": "php-types",
+      "arm": "site",
+      "status": "miss",
+      "url": "https://www.php.net/manual/en/",
+      "heading": false,
+      "steps": 0,
+      "ms": 1569
+    },
+    {
+      "id": "php-types",
+      "arm": "rule",
+      "status": "learned",
+      "url": "https://www.php.net/manual/en/language.types.php",
+      "heading": true,
+      "steps": 1,
+      "ms": 3020
+    },
+    {
+      "id": "lua-notes",
+      "arm": "shared",
+      "status": "reused",
+      "url": "https://www.lua.org/notes/",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "input",
+      "ms": 2329
+    },
+    {
+      "id": "lua-notes",
+      "arm": "site",
+      "status": "miss",
+      "url": "https://www.lua.org/docs.html",
+      "heading": false,
+      "steps": 0,
+      "ms": 1291
+    },
+    {
+      "id": "lua-notes",
+      "arm": "rule",
+      "status": "learned",
+      "url": "https://www.lua.org/notes/",
+      "heading": true,
+      "steps": 1,
+      "ms": 2220
+    },
+    {
+      "id": "lua-notes",
+      "arm": "links",
+      "status": "reused",
+      "url": "https://www.lua.org/notes/",
+      "heading": true,
+      "steps": 1,
+      "layer": "shared",
+      "pattern": "input",
+      "ms": 2264
+    },
+    {
+      "id": "ruby-python",
+      "arm": "site",
+      "status": "miss",
+      "url": "https://www.ruby-lang.org/en/",
+      "heading": false,
+      "steps": 0,
+      "ms": 1728
+    },
+    {
+      "id": "ruby-python",
+      "arm": "rule",
+      "status": "miss",
+      "url": "https://www.ruby-lang.org/en/",
+      "heading": false,
+      "steps": 0,
+      "ms": 1237
+    },
+    {
+      "id": "ruby-python",
+      "arm": "links",
+      "status": "miss",
+      "url": "https://www.ruby-lang.org/en/",
+      "heading": false,
+      "steps": 0,
+      "ms": 1495
+    },
+    {
+      "id": "ruby-python",
+      "arm": "shared",
+      "status": "reused",
+      "url": "https://www.ruby-lang.org/en/documentation/ruby-from-other-languages/to-ruby-from-python/",
+      "heading": true,
+      "steps": 2,
+      "layer": "shared",
+      "pattern": "docs.goal",
+      "ms": 3312
+    },
+    {
+      "id": "perl-books",
+      "arm": "rule",
+      "status": "miss",
+      "url": "https://www.perl.org/",
+      "heading": false,
+      "steps": 0,
+      "ms": 661
+    },
+    {
+      "id": "perl-books",
+      "arm": "links",
+      "status": "miss",
+      "url": "https://www.perl.org/",
+      "heading": false,
+      "steps": 0,
+      "ms": 616
+    },
+    {
+      "id": "perl-books",
+      "arm": "shared",
+      "status": "changed",
+      "url": "https://www.perl.org/docs.html",
+      "heading": false,
+      "steps": 0,
+      "layer": "shared",
+      "pattern": "docs.goal",
+      "ms": 1045
+    },
+    {
+      "id": "perl-books",
+      "arm": "site",
+      "status": "miss",
+      "url": "https://www.perl.org/",
+      "heading": false,
+      "steps": 0,
+      "ms": 613
+    },
+    {
+      "id": "cran-intro",
+      "arm": "links",
+      "status": "ambiguous",
+      "url": "https://cran.r-project.org/manuals.html",
+      "heading": false,
+      "steps": 0,
+      "ms": 1087
+    },
+    {
+      "id": "cran-intro",
+      "arm": "shared",
+      "status": "ambiguous",
+      "url": "https://cran.r-project.org/manuals.html",
+      "heading": false,
+      "steps": 0,
+      "ms": 1098
+    },
+    {
+      "id": "cran-intro",
+      "arm": "site",
+      "status": "miss",
+      "url": "https://cran.r-project.org/manuals.html",
+      "heading": false,
+      "steps": 0,
+      "ms": 1098
+    },
+    {
+      "id": "cran-intro",
+      "arm": "rule",
+      "status": "ambiguous",
+      "url": "https://cran.r-project.org/manuals.html",
+      "heading": false,
+      "steps": 0,
+      "ms": 1084
+    },
+    {
+      "id": "haskell-tutorial",
+      "arm": "shared",
+      "status": "error",
+      "url": "",
+      "heading": false,
+      "steps": 0,
+      "error": "Browser operation failed. Check Chrome, page availability and origin restrictions.",
+      "ms": 1002011
+    },
+    {
+      "id": "haskell-tutorial",
+      "arm": "site",
+      "status": "error",
+      "url": "",
+      "heading": false,
+      "steps": 0,
+      "error": "Browser operation failed. Check Chrome, page availability and origin restrictions.",
+      "ms": 26689
+    },
+    {
+      "id": "haskell-tutorial",
+      "arm": "rule",
+      "status": "miss",
+      "url": "https://www.haskell.org/",
+      "heading": false,
+      "steps": 0,
+      "ms": 7004
+    },
+    {
+      "id": "haskell-tutorial",
+      "arm": "links",
+      "status": "miss",
+      "url": "https://www.haskell.org/",
+      "heading": false,
+      "steps": 0,
+      "ms": 7780
+    }
+  ],
+  "trainingMs": 8085,
+  "demonstrations": [
+    {
+      "id": "handbook",
+      "kind": "direct"
+    },
+    {
+      "id": "box",
+      "kind": "alias"
+    },
+    {
+      "id": "habitats",
+      "kind": "details"
+    },
+    {
+      "id": "fieldwork",
+      "kind": "docs"
+    },
+    {
+      "id": "atlas",
+      "kind": "press"
+    },
+    {
+      "id": "list",
+      "kind": "submit"
+    },
+    {
+      "id": "index",
+      "kind": "direct"
+    },
+    {
+      "id": "text",
+      "kind": "alias"
+    },
+    {
+      "id": "books",
+      "kind": "details"
+    },
+    {
+      "id": "library",
+      "kind": "docs"
+    },
+    {
+      "id": "reader",
+      "kind": "press"
+    },
+    {
+      "id": "shelf",
+      "kind": "submit"
+    }
+  ],
+  "methods": [
+    {
+      "layer": "shared",
+      "pattern": "docs.goal",
+      "support": 2
+    },
+    {
+      "layer": "shared",
+      "pattern": "expand.goal",
+      "support": 2
+    },
+    {
+      "layer": "shared",
+      "pattern": "fill.press.goal",
+      "support": 2
+    },
+    {
+      "layer": "shared",
+      "pattern": "fill.submit.goal",
+      "support": 2
+    },
+    {
+      "layer": "shared",
+      "pattern": "goal",
+      "support": 2
+    },
+    {
+      "layer": "shared",
+      "pattern": "input",
+      "support": 2
+    }
+  ],
+  "finished": "2026-12-28T09:24:52.215Z",
+  "summary": {
+    "site": {
+      "positive": 12,
+      "solved": 0,
+      "negative": 0,
+      "rejected": 0,
+      "wrongVisits": null,
+      "falseSuccess": 0,
+      "errors": 1,
+      "steps": 0,
+      "seconds": 45.485
+    },
+    "rule": {
+      "positive": 12,
+      "solved": 8,
+      "negative": 0,
+      "rejected": 0,
+      "wrongVisits": null,
+      "falseSuccess": 0,
+      "errors": 0,
+      "steps": 8,
+      "seconds": 40.312
+    },
+    "links": {
+      "positive": 12,
+      "solved": 8,
+      "negative": 0,
+      "rejected": 0,
+      "wrongVisits": null,
+      "falseSuccess": 0,
+      "errors": 0,
+      "steps": 8,
+      "seconds": 38.443
+    },
+    "shared": {
+      "positive": 12,
+      "solved": 9,
+      "negative": 0,
+      "rejected": 0,
+      "wrongVisits": null,
+      "falseSuccess": 0,
+      "errors": 1,
+      "steps": 10,
+      "seconds": 1034.678
+    }
+  }
+}
