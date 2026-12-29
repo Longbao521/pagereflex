@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PageReflex · Local browser memory for AI agents</title>
+<meta name="description" content="Explore 96 recorded lookups with Browser Use, agent-browser and PageReflex. See why 15 of 18 repeat lookups needed no new plan. Try the local CLI without a model key.">
+<link rel="canonical" href="https://longbao521.github.io/pagereflex/">
+<link rel="alternate" hreflang="en" href="https://longbao521.github.io/pagereflex/">
+<link rel="alternate" hreflang="zh-CN" href="https://longbao521.github.io/pagereflex/zh/">
+<link rel="alternate" hreflang="x-default" href="https://longbao521.github.io/pagereflex/">
+<meta property="og:title" content="PageReflex · Local browser memory for AI agents">
+<meta property="og:type" content="website">
+<meta property="og:description" content="Explore 96 recorded lookups with Browser Use, agent-browser and PageReflex. See why 15 of 18 repeat lookups needed no new plan. Try the local CLI without a model key.">
+<meta property="og:url" content="https://longbao521.github.io/pagereflex/">
+<meta property="og:image" content="https://longbao521.github.io/pagereflex/PageReflex-en.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="672">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://longbao521.github.io/pagereflex/PageReflex-en.png">
+<link rel="icon" href="./logo.svg">
+<link rel="stylesheet" href="./style.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "PageReflex", "url": "https://longbao521.github.io/pagereflex/", "description": "Explore 96 recorded lookups with Browser Use, agent-browser and PageReflex. See why 15 of 18 repeat lookups needed no new plan. Try the local CLI without a model key.", "codeRepository": "https://github.com/Longbao521/pagereflex", "license": "https://www.apache.org/licenses/LICENSE-2.0", "programmingLanguage": ["JavaScript", "Python", "Rust"]}</script>
+<script src="./data.js" defer></script>
+<script src="./explore.js" defer></script>
+</head>
+<body>
+<header><nav class="wrap">
+<a class="brand" href="./"><img width="37" height="37" src="./logo.svg" alt="">PageReflex</a>
+<a class="navlink" href="#trials">Explore trials</a>
+<a class="navlink" href="https://github.com/Longbao521/pagereflex/blob/main/docs/standalone.md">CLI & MCP docs ↗</a>
+<a id="language" hreflang="zh-CN" href="./zh/">中文</a>
+<a class="button star" href="https://github.com/Longbao521/pagereflex"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="m12 2 3 6.5 7 .9-5.1 5 1.3 7-6.2-3.5-6.2 3.5 1.3-7L2 9.4l7-.9Z"/></svg>Star on GitHub</a>
+</nav></header>
+<main class="wrap">
+<section class="hero">
+<div class="intro">
+<div class="overline"><i></i>Local browser memory for agents</div>
+<h1>Learn the route.<br><em>Read it fresh.</em></h1>
+<p class="lede">Look up the release date for Python 3.12.4, then try 3.12.5. PageReflex remembers the steps, checks the links and reads the new page.</p>
+<div class="actions"><a class="button primary" href="#try">Try the CLI <span>↓</span></a>
+<button id="watch" class="button quiet"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" fill="currentColor"><path d="m5 3 12 7-12 7Z"/></svg>Watch 24s demo</button></div>
+</div>
+<section class="panel" aria-labelledby="chart-title">
+<div class="chart-heading"><h2 id="chart-title">Six-site study</h2>
+<div class="switch" role="group" aria-label="Visits included">
+<button data-scope="repeat" aria-pressed="true">Repeats</button>
+<button data-scope="all" aria-pressed="false">All visits</button>
+</div></div>
+<div id="summary" aria-live="polite">
+<div class="metric"><span id="calls">18 → 3</span> planning calls</div>
+<div class="take" id="take">18/18 correct · 83.6% fewer tokens with agent-browser + PageReflex</div>
+</div>
+<div id="chart"></div>
+<noscript><p><a href="https://github.com/Longbao521/pagereflex/tree/v0.1.0-dev.4/docs/results/revisit">View all four configurations</a></p></noscript>
+<p class="note">Same reading scripts. Both baselines requested a plan every time. PageReflex tried verified steps first. *Direct Chromium ran separately.</p>
+<a class="evidence" href="https://github.com/Longbao521/pagereflex/tree/v0.1.0-dev.4/docs/results/revisit">Methods & all 96 trials ↗</a>
+</section>
+</section>
+<section id="try">
+<div class="try-top"><h2>Try it locally</h2><span>No model key · Temporary memory</span></div>
+<div class="cmd"><code id="command">npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0-dev.4/pagereflex.tgz demo</code><button id="copy" class="button" aria-live="polite">Copy</button></div>
+<p class="hint">Node.js 22.13+ and npm · Apple Silicon Mac or Linux x64. Uses local Chrome or downloads Chromium if needed. <a href="https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0-dev.4">Preview release ↗</a></p>
+<details><summary>What should I see?</summary>
+<p>The current CLI opens three local sites. Look for <code>Live visit #2</code> on the first site and <code>layer: shared</code> on the third. This demo runs independently of the historical six-site study.</p>
+<p>If the download fails, save pagereflex.tgz from the preview release and run <code>npx --yes --offline ./pagereflex.tgz demo</code>. An installed browser is needed for fully offline use.</p></details>
+</section>
+<section id="trials">
+<div class="overline"><i></i>Inside the benchmark</div>
+<div class="trialtop"><h2>When does the model step back in?</h2>
+<button id="share" class="button" aria-live="polite">Copy link ↗</button></div>
+<p class="desc">Compare four lookups per site with agent-browser + PageReflex. Open any answer to visit its source.</p>
+<div id="sites" role="group" aria-label="Choose a site"><button data-site="py" aria-pressed="true">Python</button><button data-site="mdn" aria-pressed="false">MDN</button><button data-site="django" aria-pressed="false">Django</button><button data-site="sqlite" aria-pressed="false">SQLite</button><button data-site="pep" aria-pressed="false">PEP</button><button data-site="nobel" aria-pressed="false">Nobel Prize</button></div>
+<div id="examples" aria-live="polite"><p id="explain"></p><div id="records"></div></div>
+<details><summary>How were the numbers measured?</summary>
+<p>All four setups used the same index and field readers, with a new browser profile per lookup. The Browser Use CLI and agent-browser baselines asked Codex for every link and field choice, with no tool-specific replay. The two Python Walk configurations with PageReflex used Codex on a miss.</p>
+<p>We checked response status, final URL and answer. Tokens include cached input. The percentage compares total tokens with and without PageReflex on the same agent-browser driver. These results describe these tasks and planning policies only. Costs and performance on other tasks may vary.</p>
+<a href="https://github.com/Longbao521/pagereflex/tree/v0.1.0-dev.4/docs/results/revisit">Read the full report ↗</a> &nbsp; <a href="https://github.com/Longbao521/pagereflex/blob/v0.1.0-dev.4/docs/results/revisit/trials.csv">Trial CSV ↗</a></details>
+</section>
+<section class="invite"><div><h2>Which site should we try next?</h2>
+<p>Share a public docs URL and a target heading. Leave out logins, private data and keys.</p></div>
+<a class="button primary" href="https://github.com/Longbao521/pagereflex/issues/new?template=public-site.yml">Suggest a site ↗</a></section>
+</main>
+<footer class="wrap"><a href="https://github.com/Longbao521/pagereflex">PageReflex ↗</a><a href="https://github.com/Longbao521/pagereflex/blob/main/LICENSE">Apache-2.0</a><a href="https://github.com/Longbao521/pagereflex/blob/main/docs/results/transfer-2026-12-28.md">Cross-site study ↗</a></footer>
+<dialog id="player" aria-label="PageReflex demo"><form method="dialog"><button aria-label="Close">×</button></form><video controls muted playsinline preload="none" poster="./PageReflex-en.png" src="./PageReflex-en.mp4"></video></dialog>
+</body>
+</html>

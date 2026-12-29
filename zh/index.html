@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PageReflex 识途 · 让浏览器 Agent 记住怎么走</title>
+<meta name="description" content="查看 Browser Use、agent-browser 和识途在六个网站上的 96 条查询记录，看看 18 次复访为何只需 3 次规划。无需模型密钥即可体验。">
+<link rel="canonical" href="https://longbao521.github.io/pagereflex/zh/">
+<link rel="alternate" hreflang="en" href="https://longbao521.github.io/pagereflex/">
+<link rel="alternate" hreflang="zh-CN" href="https://longbao521.github.io/pagereflex/zh/">
+<link rel="alternate" hreflang="x-default" href="https://longbao521.github.io/pagereflex/">
+<meta property="og:title" content="PageReflex 识途 · 让浏览器 Agent 记住怎么走">
+<meta property="og:type" content="website">
+<meta property="og:description" content="查看 Browser Use、agent-browser 和识途在六个网站上的 96 条查询记录，看看 18 次复访为何只需 3 次规划。无需模型密钥即可体验。">
+<meta property="og:url" content="https://longbao521.github.io/pagereflex/zh/">
+<meta property="og:image" content="https://longbao521.github.io/pagereflex/PageReflex-zh.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="672">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://longbao521.github.io/pagereflex/PageReflex-zh.png">
+<link rel="icon" href="../logo.svg">
+<link rel="stylesheet" href="../style.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "PageReflex", "url": "https://longbao521.github.io/pagereflex/zh/", "description": "查看 Browser Use、agent-browser 和识途在六个网站上的 96 条查询记录，看看 18 次复访为何只需 3 次规划。无需模型密钥即可体验。", "codeRepository": "https://github.com/Longbao521/pagereflex", "license": "https://www.apache.org/licenses/LICENSE-2.0", "programmingLanguage": ["JavaScript", "Python", "Rust"]}</script>
+<script src="../data.js" defer></script>
+<script src="../explore.js" defer></script>
+</head>
+<body>
+<header><nav class="wrap">
+<a class="brand" href="./"><img width="37" height="37" src="../logo.svg" alt="">PageReflex 识途</a>
+<a class="navlink" href="#trials">逐题记录</a>
+<a class="navlink" href="https://github.com/Longbao521/pagereflex/blob/main/docs/standalone.zh-CN.md">接入文档 ↗</a>
+<a id="language" hreflang="en" href="../">English</a>
+<a class="button star" href="https://github.com/Longbao521/pagereflex"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="m12 2 3 6.5 7 .9-5.1 5 1.3 7-6.2-3.5-6.2 3.5 1.3-7L2 9.4l7-.9Z"/></svg>GitHub Star</a>
+</nav></header>
+<main class="wrap">
+<section class="hero">
+<div class="intro">
+<div class="overline"><i></i>浏览器 Agent 的本地记忆</div>
+<h1>记住怎么走，<br><em>每次读新内容。</em></h1>
+<p class="lede">查完 Python 3.12.4 的发布日期，再查 3.12.5。识途会沿用上次的查法，逐步核对链接，打开新页面读取答案。</p>
+<div class="actions"><a class="button primary" href="#try">一键体验 <span>↓</span></a>
+<button id="watch" class="button quiet"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" fill="currentColor"><path d="m5 3 12 7-12 7Z"/></svg>看 24 秒演示</button></div>
+</div>
+<section class="panel" aria-labelledby="chart-title">
+<div class="chart-heading"><h2 id="chart-title">六站实测</h2>
+<div class="switch" role="group" aria-label="统计范围">
+<button data-scope="repeat" aria-pressed="true">只看复访</button>
+<button data-scope="all" aria-pressed="false">含首访</button>
+</div></div>
+<div id="summary" aria-live="polite">
+<div class="metric"><span id="calls">18 → 3</span> 次模型规划</div>
+<div class="take" id="take">agent-browser 接入识途后，18/18 答对，Token 减少 83.6%</div>
+</div>
+<div id="chart"></div>
+<noscript><p><a href="https://github.com/Longbao521/pagereflex/tree/v0.1.0-dev.4/docs/results/revisit">查看四组对照</a></p></noscript>
+<p class="note">四组共用读取脚本，两个基线组每题都让 Codex 规划，识途优先复用。*直连 Chromium 另批补测。</p>
+<a class="evidence" href="https://github.com/Longbao521/pagereflex/tree/v0.1.0-dev.4/docs/results/revisit">实验条件与 96 条记录 ↗</a>
+</section>
+</section>
+<section id="try">
+<div class="try-top"><h2>在本机试一试</h2><span>无需模型密钥 · 临时记忆库</span></div>
+<div class="cmd"><code id="command">npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0-dev.4/pagereflex.tgz demo</code><button id="copy" class="button" aria-live="polite">复制命令</button></div>
+<p class="hint">Node.js 22.13+ 和 npm · 支持 Apple Silicon Mac 或 Linux x64。优先使用本机 Chrome，缺少浏览器时会下载 Chromium。 <a href="https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0-dev.4">下载预览版 ↗</a></p>
+<details><summary>运行后看什么？</summary>
+<p>当前 CLI 会启动三个本地文档站。复访第一个站点时能看到 <code>Live visit #2</code>，首次访问第三个站点时能看到 <code>layer: shared</code>。这个演示与历史六站实验各自独立。</p>
+<p>如果下载失败，可从预览版下载 pagereflex.tgz，再运行 <code>npx --yes --offline ./pagereflex.tgz demo</code>。完全离线使用需要本机已有浏览器。</p></details>
+</section>
+<section id="trials">
+<div class="overline"><i></i>拆开看每次查询</div>
+<div class="trialtop"><h2>什么时候需要重新规划？</h2>
+<button id="share" class="button" aria-live="polite">复制案例链接 ↗</button></div>
+<p class="desc">下表展示 agent-browser 接入识途后，在每个网站的四次查询。点击答案可以打开对应网页。</p>
+<div id="sites" role="group" aria-label="切换网站"><button data-site="py" aria-pressed="true">Python</button><button data-site="mdn" aria-pressed="false">MDN</button><button data-site="django" aria-pressed="false">Django</button><button data-site="sqlite" aria-pressed="false">SQLite</button><button data-site="pep" aria-pressed="false">PEP</button><button data-site="nobel" aria-pressed="false">诺贝尔奖</button></div>
+<div id="examples" aria-live="polite"><p id="explain"></p><div id="records"></div></div>
+<details><summary>这些数字是怎么算的？</summary>
+<p>四组共用目录与字段读取脚本，每次打开新浏览器会话。Browser Use CLI 和 agent-browser 基线每题让 Codex 选择链接和字段，未启用各自的专用回放脚本。使用识途的两组 Python Walk 实验先复用，未命中才让 Codex 规划。</p>
+<p>判分核对了 HTTP 状态、最终网址和答案。Token 含缓存输入。降幅对比同一个 agent-browser 接入识途前后的总 Token。结果仅适用于这些任务和规划方式，不能推算通用产品排名、账单或当前 CLI 的普遍表现。</p>
+<a href="https://github.com/Longbao521/pagereflex/tree/v0.1.0-dev.4/docs/results/revisit">查看完整报告 ↗</a> &nbsp; <a href="https://github.com/Longbao521/pagereflex/blob/v0.1.0-dev.4/docs/results/revisit/trials.csv">逐题 CSV ↗</a></details>
+</section>
+<section class="invite"><div><h2>下一个测哪个站？</h2>
+<p>提交一个公开文档入口和目标标题。请勿填写登录信息、私有网址或密钥。</p></div>
+<a class="button primary" href="https://github.com/Longbao521/pagereflex/issues/new?template=public-site.yml">提交公开站点 ↗</a></section>
+</main>
+<footer class="wrap"><a href="https://github.com/Longbao521/pagereflex">PageReflex ↗</a><a href="https://github.com/Longbao521/pagereflex/blob/main/LICENSE">Apache-2.0</a><a href="https://github.com/Longbao521/pagereflex/blob/main/docs/results/transfer-2026-12-28.md">跨站实验 ↗</a></footer>
+<dialog id="player" aria-label="识途演示"><form method="dialog"><button aria-label="关闭">×</button></form><video controls muted playsinline preload="none" poster="../PageReflex-zh.png" src="../PageReflex-zh.mp4"></video></dialog>
+</body>
+</html>
