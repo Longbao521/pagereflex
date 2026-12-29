@@ -74,3 +74,5 @@ A 对比 B 反映运行时、学习与复用等一组改动的合计效果。B �
 ## 方法参考
 
 [NIST 工程统计手册](https://www.itl.nist.gov/div898/handbook/pri/section2/pri212.htm) 讨论单因素变化对交互作用的局限。[网页变化生成器](web-variation.md) 给出可配对的站点版本与触发条件。
+
+浏览器主 Agent 的可选上下文适配器及八组独立诊断见[上下文设计与消融](context.md)。
