@@ -1,0 +1,110 @@
+{
+  "nobel": {
+    "2020": {
+      "url": "https://www.nobelprize.org/prizes/physics/2020/summary/",
+      "answer": "Roger Penrose | Reinhard Genzel | Andrea Ghez"
+    },
+    "2021": {
+      "url": "https://www.nobelprize.org/prizes/physics/2021/summary/",
+      "answer": "Syukuro Manabe | Klaus Hasselmann | Giorgio Parisi"
+    },
+    "2022": {
+      "url": "https://www.nobelprize.org/prizes/physics/2022/summary/",
+      "answer": "Alain Aspect | John F. Clauser | Anton Zeilinger"
+    },
+    "2023": {
+      "url": "https://www.nobelprize.org/prizes/physics/2023/summary/",
+      "answer": "Pierre Agostini | Ferenc Krausz | Anne L’Huillier"
+    }
+  },
+  "py": {
+    "3.12.4": {
+      "url": "https://www.python.org/downloads/release/python-3124/",
+      "answer": "2024-06-06"
+    },
+    "3.12.5": {
+      "url": "https://www.python.org/downloads/release/python-3125/",
+      "answer": "2024-08-06"
+    },
+    "3.12.6": {
+      "url": "https://www.python.org/downloads/release/python-3126/",
+      "answer": "2024-09-06"
+    },
+    "3.12.7": {
+      "url": "https://www.python.org/downloads/release/python-3127/",
+      "answer": "2024-10-01"
+    }
+  },
+  "django": {
+    "5.0.4": {
+      "url": "https://docs.djangoproject.com/en/5.2/releases/5.0.4/",
+      "answer": "2024-04-03"
+    },
+    "5.0.5": {
+      "url": "https://docs.djangoproject.com/en/5.2/releases/5.0.5/",
+      "answer": "2024-05-06"
+    },
+    "5.0.6": {
+      "url": "https://docs.djangoproject.com/en/5.2/releases/5.0.6/",
+      "answer": "2024-05-07"
+    },
+    "5.0.7": {
+      "url": "https://docs.djangoproject.com/en/5.2/releases/5.0.7/",
+      "answer": "2024-07-09"
+    }
+  },
+  "sqlite": {
+    "3.42.0": {
+      "url": "https://sqlite.org/releaselog/3_42_0.html",
+      "answer": "2023-05-16"
+    },
+    "3.43.0": {
+      "url": "https://sqlite.org/releaselog/3_43_0.html",
+      "answer": "2023-08-24"
+    },
+    "3.44.0": {
+      "url": "https://sqlite.org/releaselog/3_44_0.html",
+      "answer": "2023-11-01"
+    },
+    "3.45.0": {
+      "url": "https://sqlite.org/releaselog/3_45_0.html",
+      "answer": "2024-01-15"
+    }
+  },
+  "pep": {
+    "484": {
+      "url": "https://peps.python.org/pep-0484/",
+      "answer": "2014-09-29"
+    },
+    "570": {
+      "url": "https://peps.python.org/pep-0570/",
+      "answer": "2018-01-20"
+    },
+    "615": {
+      "url": "https://peps.python.org/pep-0615/",
+      "answer": "2020-02-22"
+    },
+    "680": {
+      "url": "https://peps.python.org/pep-0680/",
+      "answer": "2022-01-01"
+    }
+  },
+  "mdn": {
+    "201": {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/201",
+      "answer": "201 Created"
+    },
+    "307": {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/307",
+      "answer": "307 Temporary Redirect"
+    },
+    "418": {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/418",
+      "answer": "418 I'm a teapot"
+    },
+    "503": {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/503",
+      "answer": "503 Service Unavailable"
+    }
+  }
+}

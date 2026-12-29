@@ -4,6 +4,18 @@
 
 An agent can browse normally through the CLI or MCP. It can keep exploring after a failed lookup. It never has to issue a record, save, or replay command. PageReflex can only observe actions inside its own sessions.
 
+## Install the preview
+
+The [GitHub preview](https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0-dev.4) includes native cores for macOS arm64 and Linux x64. Use Node.js 22.13+ and npm, or [run the one-command demo](../README.md#quick-start) without a global install.
+
+```sh
+npm install -g https://github.com/Longbao521/pagereflex/releases/download/v0.1.0-dev.4/pagereflex.tgz
+pagereflex doctor
+pagereflex demo
+```
+
+The demo listens on loopback only and discards its temporary navigation memory on exit.
+
 ## A first visit and a return visit
 
 Run the [included example server](../examples/guide.js). Set up the MCP client with this stdio command, specifying an absolute executable path if needed.

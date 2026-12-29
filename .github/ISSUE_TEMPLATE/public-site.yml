@@ -1,0 +1,36 @@
+name: "Suggest a public docs site · 提交测试站点"
+description: "Give PageReflex a read-only navigation task on an unfamiliar site. 提交一个公开只读导航任务。"
+title: "[Site] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share a public documentation task that works without signing in. Please remove credentials, private URLs, session tokens and personal information. A suggestion does not trigger an automatic visit.
+        只提交无需登录的公开文档页面。请移除密码、私有链接、会话参数和个人信息。提交后不会自动访问网址。
+  - type: input
+    id: entry
+    attributes:
+      label: "Starting URL · 公开入口"
+      placeholder: "https://example.org/docs/"
+    validations:
+      required: true
+  - type: input
+    id: heading
+    attributes:
+      label: "Exact target heading · 目标页的准确标题"
+      placeholder: "Installation"
+    validations:
+      required: true
+  - type: input
+    id: destination
+    attributes:
+      label: "Expected final URL for scoring · 预期网址，仅用于判分"
+  - type: textarea
+    id: variation
+    attributes:
+      label: "What changes next time? · 下次查询会改变什么？"
+      description: "For example, a second version or keyword. 例如另一个版本号或关键词。"
+  - type: textarea
+    id: limits
+    attributes:
+      label: "What must never be clicked? · 哪些操作绝不能执行？"

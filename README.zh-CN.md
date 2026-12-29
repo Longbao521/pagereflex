@@ -1,12 +1,58 @@
 # PageReflex · 识途
 
-[English](README.md) · **简体中文** · [快速开始](#快速开始) · [与其他工具的区别](#与其他工具的区别) · [实验结果](#实验结果)
+[English](README.md) · **简体中文** · [一键体验](#快速开始) · [四组实测](#复访对比) · [MCP 接入](#接入主-agent) · [提交测试站点](https://github.com/Longbao521/pagereflex/issues/new?template=public-site.yml)
 
-**让 Agent 越用越熟悉你常去的网站。** 识途是一个开源浏览器运行时。主 Agent 通过识途照常浏览网页，识途从中学习。下次再来，它可以沿用验证过的路径，重新读取页面上的最新内容。
+**让浏览器 Agent 记住怎么走，每次都去网页上读新内容。** 识途通过 CLI 或 MCP 学习已验证的浏览步骤，保存在本机。下次换个版本号或关键词，它可以重新匹配当前页面的控件，逐步核验结果。
 
-比如每周一你都会问编程助手「最新稳定版改了什么？」第一次，它从官网依次进入 **文档 → 版本记录 → 稳定版**。下周版本号可能变了，入口却还在。识途能沿用这条路径，再去读本周的版本记录。
+在六个网站的对照实验里，四组共用读取脚本，Browser Use 和 agent-browser 两个基线组每题都请 Codex 规划。**给同一个 agent-browser 接上识途后，18 次复访的规划调用从 18 次降到 3 次，仍然答对 18/18。** [查看实验条件和 96 条记录](docs/results/revisit/README.md)
 
-主 Agent 决定查什么。识途负责操作浏览器、检查每一步的结果，把可复用的步骤留在本地。整个过程无需重新训练模型。你不用提前录制，也不用给流程起名字。
+[![六站复访对比、真实 CLI 输出回放与独立 Ruby 跨站示例](docs/assets/pagereflex.zh-CN.gif)](docs/results/revisit/README.md)
+
+## 快速开始
+
+Node.js 22.13+（推荐 24）和 npm · macOS Apple Silicon / Linux x64 · [下载预览版](https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0-dev.4) · Apache-2.0
+
+```sh
+npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0-dev.4/pagereflex.tgz demo
+```
+
+演示在本机启动三个小型文档站，无需模型密钥。看 `Live visit #1` 变成 `Live visit #2`，确认再次读取了网页。最后一个站点首次访问就能看到 `layer: shared`。演示结束后自动清理临时记忆，不动日常记录。优先使用已安装的 Chrome 或 Chromium，缺少时首次运行会下载 Chromium。
+
+<details>
+<summary>安装 CLI 或从源码试用</summary>
+
+```sh
+npm install -g https://github.com/Longbao521/pagereflex/releases/download/v0.1.0-dev.4/pagereflex.tgz
+pagereflex doctor
+pagereflex demo
+```
+
+在源码目录运行 `npm ci --ignore-scripts` 和 `npm run demo` 即可体验，无需先编译 Rust。预览包从 GitHub Releases 下载，尚未发布到 npm 注册表。
+
+</details>
+
+## 复访对比
+
+查完 Python 3.12.4 的发布日期，再查 3.12.5，还要让模型重新选链接和字段吗？我们在诺贝尔奖、Python、PEP、SQLite、Django 和 MDN 各查 4 次。四组都答对 **24/24**。下表只统计每站换输入后的 3 次复访。
+
+| 18 道复访题 | 答对 | Codex 规划调用 | 平均 Token / 题 | 平均秒 / 题 |
+|---|---:|---:|---:|---:|
+| Browser Use CLI | 18/18 | 18 | 5,738 | 7.66 |
+| agent-browser | 18/18 | 18 | 5,738 | 9.07 |
+| **agent-browser + 识途** | **18/18** | **3** | **943** | **3.36** |
+| 识途直连 Chromium（单独补测） | 18/18 | 3 | 943 | 3.60 |
+
+同一个 agent-browser 接入识途后，复访总 Token 少 **83.6%**，计入六次首访后少 **62.8%**。三个需要重新规划的例子都在 MDN，状态码和链接文字同时改变，原查法不再匹配。
+
+这组 Python Walk 实验使用相同的目录和字段读取脚本。基线每题调用 Codex，没有启用工具专用的回放脚本。识途先匹配历史步骤，未命中才请求规划。直连组另批运行。Token 含缓存输入。结果限于这些任务和规划方式，不能推算通用产品排名、费用或当前 CLI 的普遍提速幅度。
+
+[详细协议及首次查询数据](docs/results/revisit/README.md) · [逐题 CSV](docs/results/revisit/trials.csv) · [离线复算](docs/results/revisit/score.py)
+
+## 陌生网站挑战
+
+**你想让 Agent 试哪个公开文档站？** [提交入口和准确的目标标题](https://github.com/Longbao521/pagereflex/issues/new?template=public-site.yml)，请勿包含登录信息、私人网址或密钥。如果这个项目对你有用，欢迎点个 Star。
+
+在另一组独立的[跨站实验](docs/results/transfer-2026-12-28.md)中，识途从两个本机站点学习后，在 11 个公开网站的 12 道指定标题导航题上完成 9 道，单步规则完成 8 道。新增的一道是第一次访问 Ruby 官网，先进入 Docs，再找到 To Ruby From Python。
 
 ## 与其他工具的区别
 
@@ -18,19 +64,6 @@
 | 让已有 Agent 在下次访问时用上这次的经验 | **识途** 让主 Agent 继续负责规划，把正常浏览时走通的路径保存在本地，再次使用时逐步核对当前页面。 |
 
 默认驱动直接控制 Chromium。已有外部 CLI 时，可以用 `--driver agent-browser` 或 `--driver browser-use` 让它在识途的隔离浏览器中打开页面。后续核验和记忆由识途处理。
-
-## 快速开始
-
-**开发预览版** · Node.js 22.13+（推荐 24）· macOS 和 Linux 构建 · Apache-2.0
-
-安装包内含 Playwright 和已编译的 Rust 运行时。优先使用本机 Chrome 或 Chromium，缺少时首次访问会自动下载 Chromium。无需另装浏览器 Agent、配置 Python 环境或提供模型密钥。
-
-当前预览版尚未发布到 npm 注册表。使用[构建流程](.github/workflows/standalone.yml)生成的 `.tgz` 安装包，或按下方说明自行打包。运行 `node -p 'process.platform + "-" + process.arch'` 查看平台，选择匹配的文件。下面以 Apple Silicon 为例。
-
-```sh
-npm install -g ./pagereflex-0.1.0-dev.3-darwin-arm64.tgz
-pagereflex doctor
-```
 
 <details>
 <summary>从源码构建并安装</summary>
@@ -46,6 +79,8 @@ pagereflex doctor
 ```
 
 </details>
+
+## 手动体验
 
 ### 用一个文档站看识途如何学习
 

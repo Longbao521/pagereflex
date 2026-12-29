@@ -1,12 +1,58 @@
 # PageReflex · 识途
 
-**English** · [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [How it compares](#how-it-compares) · [Evidence](#evidence)
+**English** · [简体中文](README.zh-CN.md) · [Try it](#quick-start) · [Benchmark](#repeat-lookups) · [MCP setup](#connect-your-agent) · [Suggest a site](https://github.com/Longbao521/pagereflex/issues/new?template=public-site.yml)
 
-**Give your agent a memory for how websites work.** PageReflex is an open-source browser runtime. It learns as your agent browses through its CLI or MCP tools. On a later visit, it can use a route that worked before and read the answer from the live page.
+**Let your browser agent remember the route and read the page fresh.** PageReflex learns verified steps locally as your agent browses via CLI or MCP. On the next lookup it checks the live controls and verifies where each step leads.
 
-Imagine asking your coding agent every Monday, *“What changed in the latest release?”* The first time, it follows **Documentation → Releases → Stable**. Next Monday, PageReflex can check those same links and fetch the new release notes.
+In a six-site study with shared reading scripts, our Browser Use and agent-browser baselines asked Codex to plan every lookup. **Adding PageReflex to agent-browser cut planning calls from 18 to 3 on repeat visits, with 18/18 correct in both runs.** [See the setup and all 96 trials](docs/results/revisit/README.md).
 
-Your agent decides what to look for. PageReflex runs the browser, checks what happened after each action, and keeps reusable steps locally. Learning happens without retraining a model. You don’t need to start a recording or name a workflow.
+[![Six-site comparison, recorded CLI output and a separate Ruby navigation trial](docs/assets/pagereflex.gif)](docs/results/revisit/README.md)
+
+## Quick start
+
+Node.js 22.13+ (24 recommended) and npm · macOS Apple Silicon / Linux x64 · [Download preview](https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0-dev.4) · Apache-2.0
+
+```sh
+npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0-dev.4/pagereflex.tgz demo
+```
+
+The demo starts three local docs sites. No model key required. Watch `Live visit #1` turn into `Live visit #2` on a fresh request, then look for `layer: shared` on the first visit to the third site. Demo memory is temporary and isolated. PageReflex uses local Chrome or Chromium and downloads Chromium on first use if needed.
+
+<details>
+<summary>Install the CLI or try the demo from source</summary>
+
+```sh
+npm install -g https://github.com/Longbao521/pagereflex/releases/download/v0.1.0-dev.4/pagereflex.tgz
+pagereflex doctor
+pagereflex demo
+```
+
+From a source checkout, run `npm ci --ignore-scripts` followed by `npm run demo`. The demo works without a Rust build. The preview package is hosted on GitHub Releases and has not been published to the npm registry.
+
+</details>
+
+## Repeat lookups
+
+After finding the release date for Python 3.12.4, does the model need to choose a link and field again for 3.12.5? We ran four lookups each on the Nobel Prize, Python, PEP, SQLite, Django and MDN sites. All four configurations answered **24/24** correctly. The table covers the three return visits per site, each with a different input.
+
+| 18 repeat lookups | Correct | Codex calls | Tokens / lookup | Mean time |
+|---|---:|---:|---:|---:|
+| Browser Use CLI | 18/18 | 18 | 5,738 | 7.66 s |
+| agent-browser | 18/18 | 18 | 5,738 | 9.07 s |
+| **agent-browser + PageReflex** | **18/18** | **3** | **943** | **3.36 s** |
+| PageReflex direct to Chromium (later batch) | 18/18 | 3 | 943 | 3.60 s |
+
+With the same agent-browser driver, reuse reduced total tokens by **83.6% on repeat visits** and **62.8% including first visits**. All three replans happened on MDN, where both the status code and the link text changed.
+
+This Python Walk study shared index and field-reading scripts across configurations. The two baselines requested planning every time, without tool-specific replay scripts. PageReflex tried a verified action first and requested planning on a miss. The direct run was a separate batch. Tokens include cached input. These figures describe the tested policies and tasks. They do not establish general product rankings, billing savings or a speedup for the current CLI.
+
+[Protocol and first visits](docs/results/revisit/README.md) · [Trial CSV](docs/results/revisit/trials.csv) · [Offline scoring](docs/results/revisit/score.py)
+
+## Try a new site
+
+**Which public docs site should we test next?** [Suggest an entry URL and an exact heading](https://github.com/Longbao521/pagereflex/issues/new?template=public-site.yml). Keep private URLs, credentials and keys out of public issues. If PageReflex helps you, a star makes it easy to find again.
+
+In a [separate transfer study](docs/results/transfer-2026-12-28.md), two local sites taught navigation methods. On 11 unseen public sites, PageReflex reached 9 of 12 specified headings. A single-link rule reached 8. The extra success was a first visit to Ruby’s website via Docs → To Ruby From Python.
 
 ## How it compares
 
@@ -18,19 +64,6 @@ Your agent decides what to look for. PageReflex runs the browser, checks what ha
 | Reusing what your agent learned during normal visits | **PageReflex** learns local routes from successful actions and checks them against the live page. Your agent stays in charge of planning. |
 
 The default driver controls Chromium directly. If you already use one of the optional CLIs, `--driver agent-browser` or `--driver browser-use` lets it open the page in PageReflex’s isolated browser. PageReflex handles subsequent checks and memory.
-
-## Quick start
-
-**Development preview** · Node.js 22.13+ (24 recommended) · macOS and Linux builds · Apache-2.0
-
-The package includes Playwright and the compiled Rust runtime. It uses an installed Chrome or Chromium when available and downloads Chromium on first use if needed. No separate browser agent, Python environment, or model key is required.
-
-This preview is not published on the npm registry. Use a `.tgz` from the [package build](.github/workflows/standalone.yml) or build one below. Match the filename to `node -p 'process.platform + "-" + process.arch'`. This example uses Apple Silicon.
-
-```sh
-npm install -g ./pagereflex-0.1.0-dev.3-darwin-arm64.tgz
-pagereflex doctor
-```
 
 <details>
 <summary>Build a local package from this checkout</summary>
@@ -46,6 +79,8 @@ pagereflex doctor
 ```
 
 </details>
+
+## Use it with your agent
 
 ### Try it on a documentation site
 

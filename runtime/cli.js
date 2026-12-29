@@ -10,6 +10,7 @@ import { actionSchema, message, tools } from './tools.js';
 import pkg from '../package.json' with {type: 'json'};
 
 const usage = `PageReflex ${pkg.version}
+  pagereflex demo   (local sites, temporary memory, no model key)
   pagereflex doctor
   pagereflex browse URL [--goal HEADING] [--input VALUE]   (JSON lines over stdin)
   pagereflex read URL [--goal HEADING [--input VALUE] | --subject HEADING]
@@ -79,6 +80,12 @@ async function main() {
   if (version) return console.log(pkg.version);
   if (help || !command) return console.log(usage);
   if (!drivers.includes(driver)) throw new Failure('Unknown driver: ' + drivers.join(', '));
+  if (command === 'demo') {
+    if (positionals.length !== 1 || driver !== 'cdp' || origins || Object.keys(args).length)
+      throw new Failure(usage);
+    const {demo} = await import('./demo.js');
+    return demo();
+  }
   const core = binary();
   const config = {driver, sessions: new Sessions(), allowed: origins && new Set(origins.map(originOf))};
   if (command === 'mcp' || command === 'doctor') {

@@ -1,17 +1,20 @@
 # 识途独立运行与主 Agent 接入
 
-[English](standalone.md) · [中文首页](../README.zh-CN.md) · `0.1.0-dev.3` 开发预览版
+[English](standalone.md) · [中文首页](../README.zh-CN.md) · `0.1.0-dev.4` 开发预览版
 
 主 Agent 通过识途的 CLI 或 MCP 操作隔离的访客浏览器。识途自动学习已核验的路径，不观察个人浏览器和其他工具中独立发生的操作。
 
 ## 安装与自检
 
-需要 Node.js 22.13+ 和 npm，推荐 Node.js 24。用 `node -p 'process.platform + "-" + process.arch'` 确认平台。预览版尚未发布到 npm 注册表，请使用对应平台的本地安装包。以下以 Apple Silicon 为例。
+需要 Node.js 22.13+ 和 npm，推荐 Node.js 24。[预览版](https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0-dev.4)包含 macOS arm64 与 Linux x64 核心，可直接下载。运行以下命令全局安装并体验演示。
 
 ```sh
-npm install -g ./pagereflex-0.1.0-dev.3-darwin-arm64.tgz
+npm install -g https://github.com/Longbao521/pagereflex/releases/download/v0.1.0-dev.4/pagereflex.tgz
 pagereflex doctor
+pagereflex demo
 ```
+
+只体验演示可用[一键命令](../README.zh-CN.md#快速开始)。演示中的三个站点仅监听本机回环地址，使用临时记忆，结束后自动清除。
 
 包内含 Rust 核心、SQLite、Playwright 和 MCP SDK。默认 `driver` 为 `cdp`，`adapter` 为 `null`。`doctor` 检查路径，不启动浏览器。首次访问会查找本机 Chrome、Chromium 和 Playwright 缓存，找不到时自动下载 Chromium。Linux 仍需具备浏览器所需的系统库。
 

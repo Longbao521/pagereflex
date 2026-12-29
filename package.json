@@ -1,6 +1,6 @@
 {
   "name": "pagereflex",
-  "version": "0.1.0-dev.3",
+  "version": "0.1.0-dev.4",
   "description": "A local browser runtime that learns verified navigation paths from ordinary agent actions",
   "license": "Apache-2.0",
   "type": "module",
@@ -13,6 +13,8 @@
   "files": [
     "runtime/*.js",
     "native/*/pagereflex",
+    "docs/assets/*.gif",
+    "docs/results/revisit/*",
     "docs/standalone.md",
     "docs/standalone.zh-CN.md",
     "benchmarks/shops/controls.js",
@@ -22,12 +24,25 @@
   ],
   "scripts": {
     "prepack": "node scripts/stage-native.js",
-    "test": "node --test tests/standalone/*.test.js"
+    "test": "node --test tests/standalone/*.test.js",
+    "demo": "node runtime/cli.js demo"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",
     "playwright": "1.62.1",
     "zod": "4.6.7"
   },
-  "bundleDependencies": true
+  "bundleDependencies": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Longbao521/pagereflex.git"
+  },
+  "homepage": "https://github.com/Longbao521/pagereflex#readme",
+  "keywords": [
+    "browser-automation",
+    "ai-agents",
+    "mcp-server",
+    "agent-memory",
+    "playwright"
+  ]
 }
