@@ -57,6 +57,8 @@ em{font-style:normal;color:var(--accent)}
 #try{scroll-margin:30px;border-top:1px solid var(--rule);padding:34px 0 43px}
 .try-top{justify-content:start;align-items:baseline;flex-wrap:wrap;gap:5px 20px}
 .try-top h2,.invite h2{font-size:clamp(22px,2.15vw,31px)}
+#demos[hidden]{display:none}
+.demo-result{margin-top:16px;line-height:1.6}
 .try-top span{color:var(--muted);font-size:15px}
 .cmd{background:#edf3ed;border:1px solid #dce6db;padding:13px 15px 13px 22px;border-radius:12px;margin:19px 0 14px}
 code{font-family:var(--mono);overflow-wrap:anywhere;font-size: .94em}

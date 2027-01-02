@@ -19,10 +19,10 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://longbao521.github.io/pagereflex/PageReflex-zh.png">
 <link rel="icon" href="../logo.svg">
-<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../style.css?v=0.1.0">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "PageReflex", "url": "https://longbao521.github.io/pagereflex/zh/", "description": "查看 Browser Use、agent-browser 和识途在六个网站上的 96 条查询记录，看看 18 次复访为何只需 3 次规划。无需模型密钥即可体验。", "codeRepository": "https://github.com/Longbao521/pagereflex", "license": "https://www.apache.org/licenses/LICENSE-2.0", "programmingLanguage": ["JavaScript", "Python", "Rust"]}</script>
 <script src="../data.js" defer></script>
-<script src="../explore.js" defer></script>
+<script src="../explore.js?v=0.1.0" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -58,12 +58,19 @@
 </section>
 </section>
 <section id="try">
-<div class="try-top"><h2>在本机试一试</h2><span>无需模型密钥 · 临时记忆库</span></div>
-<div class="cmd"><code id="command">npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0-dev.4/pagereflex.tgz demo</code><button id="copy" class="button" aria-live="polite">复制命令</button></div>
-<p class="hint">Node.js 22.13+ 和 npm · 支持 Apple Silicon Mac 或 Linux x64。优先使用本机 Chrome，缺少浏览器时会下载 Chromium。 <a href="https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0-dev.4">下载预览版 ↗</a></p>
-<details><summary>运行后看什么？</summary>
-<p>当前 CLI 会启动三个本地文档站。复访第一个站点时能看到 <code>Live visit #2</code>，首次访问第三个站点时能看到 <code>layer: shared</code>。这个演示与历史六站实验各自独立。</p>
-<p>如果下载失败，可从预览版下载 pagereflex.tgz，再运行 <code>npx --yes --offline ./pagereflex.tgz demo</code>。完全离线使用需要本机已有浏览器。</p></details>
+<div class="try-top"><h2>在本机试一试</h2>
+<div id="demos" class="switch" role="group" aria-label="选择演示" hidden>
+<button data-demo="ruby" aria-pressed="true">Ruby 官网</button>
+<button data-demo="go" aria-pressed="false">Go 官网</button>
+<button data-demo="" aria-pressed="false">本地站点</button>
+</div>
+<span>无需模型密钥 · 临时记忆</span></div>
+<p class="demo-result" id="expected" aria-live="polite">在 Ruby 官网查找《To Ruby From Python》。首次访问调用 MCP 工具 3 次，复访 1 次，关闭记忆后 3 次。</p>
+<div class="cmd"><code id="command">npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz demo ruby</code><button id="copy" class="button" aria-live="polite">复制命令</button></div>
+<p class="hint">Node.js 22.13+ 和 npm · 支持 Apple Silicon Mac 或 Linux x64（glibc 2.34+）。优先使用本机 Chrome，缺少浏览器时会下载 Chromium。 <a href="https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0">下载 v0.1.0 ↗</a></p>
+<details><summary>演示是怎么运行的？</summary>
+<p>Ruby 和 Go 演示每次都启动新浏览器，未命中时按预设链接名点击，每轮核对最终网址及标题。上方六站实验单独统计模型规划调用。 <a href="https://github.com/Longbao521/pagereflex/blob/v0.1.0/docs/results/mcp-revisit.json">逐步记录 ↗</a></p>
+<p>如需离线运行，请先下载 pagereflex.tgz，进入下载目录后执行 <code>npx --yes --offline --package=file:./pagereflex.tgz pagereflex demo</code>。离线时需本机已有浏览器。</p></details>
 </section>
 <section id="trials">
 <div class="overline"><i></i>拆开看每次查询</div>

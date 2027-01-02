@@ -19,10 +19,10 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://longbao521.github.io/pagereflex/PageReflex-en.png">
 <link rel="icon" href="./logo.svg">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=0.1.0">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "PageReflex", "url": "https://longbao521.github.io/pagereflex/", "description": "Explore 96 recorded lookups with Browser Use, agent-browser and PageReflex. See why 15 of 18 repeat lookups needed no new plan. Try the local CLI without a model key.", "codeRepository": "https://github.com/Longbao521/pagereflex", "license": "https://www.apache.org/licenses/LICENSE-2.0", "programmingLanguage": ["JavaScript", "Python", "Rust"]}</script>
 <script src="./data.js" defer></script>
-<script src="./explore.js" defer></script>
+<script src="./explore.js?v=0.1.0" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -58,12 +58,19 @@
 </section>
 </section>
 <section id="try">
-<div class="try-top"><h2>Try it locally</h2><span>No model key · Temporary memory</span></div>
-<div class="cmd"><code id="command">npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0-dev.4/pagereflex.tgz demo</code><button id="copy" class="button" aria-live="polite">Copy</button></div>
-<p class="hint">Node.js 22.13+ and npm · Apple Silicon Mac or Linux x64. Uses local Chrome or downloads Chromium if needed. <a href="https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0-dev.4">Preview release ↗</a></p>
-<details><summary>What should I see?</summary>
-<p>The current CLI opens three local sites. Look for <code>Live visit #2</code> on the first site and <code>layer: shared</code> on the third. This demo runs independently of the historical six-site study.</p>
-<p>If the download fails, save pagereflex.tgz from the preview release and run <code>npx --yes --offline ./pagereflex.tgz demo</code>. An installed browser is needed for fully offline use.</p></details>
+<div class="try-top"><h2>Try it locally</h2>
+<div id="demos" class="switch" role="group" aria-label="Choose a demo" hidden>
+<button data-demo="ruby" aria-pressed="true">Ruby docs</button>
+<button data-demo="go" aria-pressed="false">Go docs</button>
+<button data-demo="" aria-pressed="false">Local sites</button>
+</div>
+<span>No model key · Temporary memory</span></div>
+<p class="demo-result" id="expected" aria-live="polite">Find “To Ruby From Python” on ruby-lang.org. Expect 3 MCP calls on the first visit, 1 on return and 3 with memory off.</p>
+<div class="cmd"><code id="command">npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz demo ruby</code><button id="copy" class="button" aria-live="polite">Copy</button></div>
+<p class="hint">Node.js 22.13+ and npm · Apple Silicon Mac or Linux x64 (glibc 2.34+). Uses local Chrome or downloads Chromium if needed. <a href="https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0">Download v0.1.0 ↗</a></p>
+<details><summary>How does it work?</summary>
+<p>The Ruby and Go demos start a fresh browser for each visit. They click predefined links on a miss and check the final URL and heading every time. The six-site benchmark above measures planning calls separately. <a href="https://github.com/Longbao521/pagereflex/blob/v0.1.0/docs/results/mcp-revisit.json">Recorded steps ↗</a></p>
+<p>For a local run, download pagereflex.tgz, open that directory and use <code>npx --yes --offline --package=file:./pagereflex.tgz pagereflex demo</code>. You need a browser installed.</p></details>
 </section>
 <section id="trials">
 <div class="overline"><i></i>Inside the benchmark</div>

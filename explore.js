@@ -114,6 +114,7 @@
       const value = getText();
       try {
         await navigator.clipboard.writeText(value);
+        if (getText() !== value) return;
         button.textContent = t('Copied ✓','已复制 ✓');
         clearTimeout(timer);
         timer = setTimeout(() => button.textContent = original, 1600);
@@ -122,7 +123,25 @@
       }
     };
   }
-  copyOnClick($('#copy'), () => $('#command').textContent);
+  const command = $('#command');
+  const copyLabel = $('#copy').textContent;
+  const base = command.textContent.replace(/ ruby$/, '');
+  const summaries = {
+    ruby: $('#expected').textContent,
+    go: t('Find “Writing Web Applications” on go.dev. Expect 2 MCP calls on the first visit, 1 on return and 2 with memory off.',
+      '在 Go 官网查找《Writing Web Applications》。首次访问调用 MCP 工具 2 次，复访 1 次，关闭记忆后 2 次。'),
+    '': t('Three local sites show fresh content on return (Live visit #2) and a shared method on a new site (layer: shared).',
+      '在三个本地文档站上观察复访时的新内容（Live visit #2），以及首次访问第三个站点时的跨站复用（layer: shared）。')
+  };
+  for (const button of $$('[data-demo]')) button.onclick = () => {
+    select('[data-demo]', button);
+    $('#copy').textContent = copyLabel;
+    const site = button.dataset.demo;
+    command.textContent = site ? base + ' ' + site : base;
+    $('#expected').textContent = summaries[site];
+  };
+  $('#demos').hidden = false;
+  copyOnClick($('#copy'), () => command.textContent);
   copyOnClick($('#share'), () => location.origin + location.pathname + '#' + active);
   const player = $('#player');
   const clip = $('video');
