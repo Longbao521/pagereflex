@@ -1,20 +1,25 @@
 # 识途独立运行与主 Agent 接入
 
-[English](standalone.md) · [中文首页](../README.zh-CN.md) · `0.1.0-dev.4` 开发预览版
+[English](standalone.md) · [中文首页](../README.zh-CN.md) · `0.1.0`
 
 主 Agent 通过识途的 CLI 或 MCP 操作隔离的访客浏览器。识途自动学习已核验的路径，不观察个人浏览器和其他工具中独立发生的操作。
 
 ## 安装与自检
 
-需要 Node.js 22.13+ 和 npm，推荐 Node.js 24。[预览版](https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0-dev.4)包含 macOS arm64 与 Linux x64 核心，可直接下载。运行以下命令全局安装并体验演示。
+使用 Node.js 22.13+ 和 npm，推荐 Node.js 24。支持 Apple Silicon Mac 和 Linux x64（glibc 2.34+）。可以[下载安装包](https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0)，也可以免全局安装运行以下任一个真实网站示例。
 
 ```sh
-npm install -g https://github.com/Longbao521/pagereflex/releases/download/v0.1.0-dev.4/pagereflex.tgz
+npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz demo ruby
+npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz demo go
+```
+
+每条命令只访问一个官方文档站，分别启动三个 MCP 进程，依次演示首次学习、复访和关闭记忆后的对照。演示结束后清除临时记忆。单独运行 `demo` 使用三个本地站点。如需全局安装，可运行以下命令。
+
+```sh
+npm install -g https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz
 pagereflex doctor
 pagereflex demo
 ```
-
-只体验演示可用[一键命令](../README.zh-CN.md#快速开始)。演示中的三个站点仅监听本机回环地址，使用临时记忆，结束后自动清除。
 
 包内含 Rust 核心、SQLite、Playwright 和 MCP SDK。默认 `driver` 为 `cdp`，`adapter` 为 `null`。`doctor` 检查路径，不启动浏览器。首次访问会查找本机 Chrome、Chromium 和 Playwright 缓存，找不到时自动下载 Chromium。Linux 仍需具备浏览器所需的系统库。
 

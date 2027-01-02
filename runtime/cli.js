@@ -11,6 +11,7 @@ import pkg from '../package.json' with {type: 'json'};
 
 const usage = `PageReflex ${pkg.version}
   pagereflex demo   (local sites, temporary memory, no model key)
+  pagereflex demo ruby | go   (live docs via MCP, temporary memory, no model key)
   pagereflex doctor
   pagereflex browse URL [--goal HEADING] [--input VALUE]   (JSON lines over stdin)
   pagereflex read URL [--goal HEADING [--input VALUE] | --subject HEADING]
@@ -81,8 +82,12 @@ async function main() {
   if (help || !command) return console.log(usage);
   if (!drivers.includes(driver)) throw new Failure('Unknown driver: ' + drivers.join(', '));
   if (command === 'demo') {
-    if (positionals.length !== 1 || driver !== 'cdp' || origins || Object.keys(args).length)
+    if (positionals.length > 2 || driver !== 'cdp' || origins || Object.keys(args).length)
       throw new Failure(usage);
+    if (target !== undefined) {
+      const {liveDemo} = await import('./live-demo.js');
+      return liveDemo(target);
+    }
     const {demo} = await import('./demo.js');
     return demo();
   }

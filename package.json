@@ -1,7 +1,7 @@
 {
   "name": "pagereflex",
-  "version": "0.1.0-dev.4",
-  "description": "A local browser runtime that learns verified navigation paths from ordinary agent actions",
+  "version": "0.1.0",
+  "description": "Local browser memory for CLI and MCP agents. Reuse verified navigation steps and read live pages with Chromium, agent-browser or Browser Use.",
   "license": "Apache-2.0",
   "type": "module",
   "bin": {
@@ -15,6 +15,7 @@
     "native/*/pagereflex",
     "docs/assets/*.gif",
     "docs/results/revisit/*",
+    "docs/results/mcp-revisit.json",
     "docs/standalone.md",
     "docs/standalone.zh-CN.md",
     "benchmarks/shops/controls.js",
@@ -37,12 +38,19 @@
     "type": "git",
     "url": "git+https://github.com/Longbao521/pagereflex.git"
   },
-  "homepage": "https://github.com/Longbao521/pagereflex#readme",
+  "homepage": "https://longbao521.github.io/pagereflex/",
   "keywords": [
     "browser-automation",
     "ai-agents",
     "mcp-server",
     "agent-memory",
-    "playwright"
-  ]
+    "playwright",
+    "browser-use",
+    "agent-browser",
+    "mcp"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
 }

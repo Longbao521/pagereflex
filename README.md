@@ -1,35 +1,51 @@
 # PageReflex · 识途
 
-**English** · [简体中文](README.zh-CN.md) · [Try it](#quick-start) · [Benchmark](#repeat-lookups) · [MCP setup](#connect-your-agent) · [Suggest a site](https://github.com/Longbao521/pagereflex/issues/new?template=public-site.yml)
+**English** · [简体中文](README.zh-CN.md) · [Interactive results](https://longbao521.github.io/pagereflex/) · [MCP setup](#connect-your-agent) · [Benchmark](#repeat-lookups)
 
-**Let your browser agent remember the route and read the page fresh.** PageReflex learns verified steps locally as your agent browses via CLI or MCP. On the next lookup it checks the live controls and verifies where each step leads.
-
-In a six-site study with shared reading scripts, our Browser Use and agent-browser baselines asked Codex to plan every lookup. **Adding PageReflex to agent-browser cut planning calls from 18 to 3 on repeat visits, with 18/18 correct in both runs.** [See the setup and all 96 trials](docs/results/revisit/README.md).
-
-[![Six-site comparison, recorded CLI output and a separate Ruby navigation trial](docs/assets/pagereflex.gif)](docs/results/revisit/README.md)
+**Teach your browser agent a route once. Let it read the live page on every visit.** PageReflex remembers verified steps locally while your agent uses the CLI or MCP.
 
 ## Quick start
 
-Node.js 22.13+ (24 recommended) and npm · macOS Apple Silicon / Linux x64 · [Download preview](https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0-dev.4) · Apache-2.0
+Try Ruby’s real documentation site without a global install or a model key.
 
 ```sh
-npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0-dev.4/pagereflex.tgz demo
+npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz demo ruby
 ```
 
-The demo starts three local docs sites. No model key required. Watch `Live visit #1` turn into `Live visit #2` on a fresh request, then look for `layer: shared` on the first visit to the third site. Demo memory is temporary and isolated. PageReflex uses local Chrome or Chromium and downloads Chromium on first use if needed.
+Start at the Ruby home page and find [To Ruby From Python](https://www.ruby-lang.org/en/documentation/ruby-from-other-languages/to-ruby-from-python/). On the return visit, **one MCP call** follows both links, checks the destination and reads the page again.
+
+| Live site | First visit | Return visit | Memory off |
+|---|---:|---:|---:|
+| Ruby · Docs → To Ruby From Python | 3 calls | **1 call** | 3 calls |
+| Go · Writing Web Applications | 2 calls | **1 call** | 2 calls |
+
+Each run starts a fresh MCP server and browser with the same starting URL and exact heading. On a miss, the demo clicks predefined link labels. It verifies the final URL and heading in all three runs. Memory is temporary. These counts measure MCP tool calls. [Inspect the recorded steps](docs/results/mcp-revisit.json).
+
+Node.js 22.13+ (24 recommended) and npm · Apple Silicon Mac or Linux x64 (glibc 2.34+) · [Download](https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0) · Apache-2.0
 
 <details>
-<summary>Install the CLI or try the demo from source</summary>
+<summary>Try Go, run locally, or install the CLI</summary>
 
 ```sh
-npm install -g https://github.com/Longbao521/pagereflex/releases/download/v0.1.0-dev.4/pagereflex.tgz
-pagereflex doctor
-pagereflex demo
+npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz demo go
+npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz demo
 ```
 
-From a source checkout, run `npm ci --ignore-scripts` followed by `npm run demo`. The demo works without a Rust build. The preview package is hosted on GitHub Releases and has not been published to the npm registry.
+The plain `demo` starts three local sites. Look for `Live visit #2` and `layer: shared` to see fresh content and cross-site reuse. Use this mode if a public site changes or cannot be reached. All demos use local Chrome or Chromium and download Chromium on first use if needed.
+
+```sh
+npm install -g https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz
+pagereflex doctor
+pagereflex demo ruby
+```
+
+From a source checkout, `npm ci --ignore-scripts` and `npm run demo` run the local demo without Rust. Build the native core before using MCP or either live preset from source.
 
 </details>
+
+**Browser Use and agent-browser.** In an earlier six-site study, our baselines requested a plan for every lookup. Adding PageReflex to agent-browser reduced planning calls from 18 to 3 over 18 repeat lookups. Both runs got 18/18 correct. [See the protocol and 96 trials](docs/results/revisit/README.md) · [When reuse fails](https://longbao521.github.io/pagereflex/#mdn)
+
+[![Six-site comparison, local CLI demo and separate Ruby cross-site navigation trial](docs/assets/pagereflex.gif)](https://longbao521.github.io/pagereflex/)
 
 ## Repeat lookups
 
@@ -113,18 +129,26 @@ Look for **`Live visit #1`** followed by **`Live visit #2`**. The counter change
 
 ### Connect your agent
 
-Use the CLI directly or add this local MCP server to your client. Replace the example origin with a site you authorize. Repeat `--allow-origin` for additional sites.
+Register this stdio server in a client that supports `mcpServers`. This example grants only `https://go.dev`. Repeat `--allow-origin` for each additional site you authorize.
 
 ```json
 {
   "mcpServers": {
     "pagereflex": {
-      "command": "pagereflex",
-      "args": ["mcp", "--allow-origin", "http://127.0.0.1:4173"]
+      "command": "npx",
+      "args": [
+        "--yes",
+        "https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz",
+        "mcp",
+        "--allow-origin",
+        "https://go.dev"
+      ]
     }
   }
 }
 ```
+
+Try opening `https://go.dev/doc/` with the goal `Writing Web Applications`. On the first miss, let the agent click that link. Repeat the same request in a fresh session to check for `reused`. Demo memory is separate.
 
 - **Explore.** `pagereflex_open` returns a session, page text, and controls. Use `pagereflex_act` with that session to click, fill, select, press Enter, inspect the page, or close it.
 - **Return.** Open the same entry point with `goal` set to a known heading. Without a goal, the agent can use suggested steps and choose where to go.

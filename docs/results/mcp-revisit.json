@@ -1,0 +1,157 @@
+{
+  "date": "2027-01-02",
+  "platform": "macOS arm64",
+  "node": "24.16.0",
+  "metric": "MCP tool calls, result text bytes in UTF-8",
+  "examples": [
+    {
+      "site": "ruby",
+      "version": "0.1.0",
+      "url": "https://www.ruby-lang.org/en/",
+      "goal": "To Ruby From Python",
+      "scriptedLinkNames": [
+        "Docs",
+        "To Ruby From Python"
+      ],
+      "expected": "https://www.ruby-lang.org/en/documentation/ruby-from-other-languages/to-ruby-from-python/",
+      "trials": [
+        {
+          "phase": "learn",
+          "memory": true,
+          "count": 3,
+          "calls": [
+            {
+              "name": "open",
+              "status": "miss",
+              "address": "https://www.ruby-lang.org/en/",
+              "bytes": 13625
+            },
+            {
+              "name": "act",
+              "status": "learned",
+              "address": "https://www.ruby-lang.org/en/documentation/",
+              "bytes": 12401
+            },
+            {
+              "name": "act",
+              "status": "learned",
+              "address": "https://www.ruby-lang.org/en/documentation/ruby-from-other-languages/to-ruby-from-python/",
+              "bytes": 9011
+            }
+          ],
+          "textBytes": 35037
+        },
+        {
+          "phase": "revisit",
+          "memory": true,
+          "count": 1,
+          "calls": [
+            {
+              "name": "open",
+              "status": "reused",
+              "layer": "page",
+              "hits": 2,
+              "address": "https://www.ruby-lang.org/en/documentation/ruby-from-other-languages/to-ruby-from-python/",
+              "bytes": 9034
+            }
+          ],
+          "textBytes": 9034
+        },
+        {
+          "phase": "control",
+          "memory": false,
+          "count": 3,
+          "calls": [
+            {
+              "name": "open",
+              "status": "miss",
+              "address": "https://www.ruby-lang.org/en/",
+              "bytes": 13626
+            },
+            {
+              "name": "act",
+              "status": "observed",
+              "address": "https://www.ruby-lang.org/en/documentation/",
+              "bytes": 12402
+            },
+            {
+              "name": "act",
+              "status": "observed",
+              "address": "https://www.ruby-lang.org/en/documentation/ruby-from-other-languages/to-ruby-from-python/",
+              "bytes": 9012
+            }
+          ],
+          "textBytes": 35040
+        }
+      ]
+    },
+    {
+      "site": "go",
+      "version": "0.1.0",
+      "url": "https://go.dev/doc/",
+      "goal": "Writing Web Applications",
+      "scriptedLinkNames": [
+        "Writing Web Applications"
+      ],
+      "expected": "https://go.dev/doc/articles/wiki/",
+      "trials": [
+        {
+          "phase": "learn",
+          "memory": true,
+          "count": 2,
+          "calls": [
+            {
+              "name": "open",
+              "status": "miss",
+              "address": "https://go.dev/doc/",
+              "bytes": 28361
+            },
+            {
+              "name": "act",
+              "status": "learned",
+              "address": "https://go.dev/doc/articles/wiki/",
+              "bytes": 25936
+            }
+          ],
+          "textBytes": 54297
+        },
+        {
+          "phase": "revisit",
+          "memory": true,
+          "count": 1,
+          "calls": [
+            {
+              "name": "open",
+              "status": "reused",
+              "layer": "page",
+              "hits": 1,
+              "address": "https://go.dev/doc/articles/wiki/",
+              "bytes": 25959
+            }
+          ],
+          "textBytes": 25959
+        },
+        {
+          "phase": "control",
+          "memory": false,
+          "count": 2,
+          "calls": [
+            {
+              "name": "open",
+              "status": "miss",
+              "address": "https://go.dev/doc/",
+              "bytes": 28361
+            },
+            {
+              "name": "act",
+              "status": "observed",
+              "address": "https://go.dev/doc/articles/wiki/",
+              "bytes": 25937
+            }
+          ],
+          "textBytes": 54298
+        }
+      ]
+    }
+  ]
+}

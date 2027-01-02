@@ -4,17 +4,22 @@
 
 An agent can browse normally through the CLI or MCP. It can keep exploring after a failed lookup. It never has to issue a record, save, or replay command. PageReflex can only observe actions inside its own sessions.
 
-## Install the preview
+## Install and try PageReflex
 
-The [GitHub preview](https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0-dev.4) includes native cores for macOS arm64 and Linux x64. Use Node.js 22.13+ and npm, or [run the one-command demo](../README.md#quick-start) without a global install.
+Use Node.js 22.13+ and npm on an Apple Silicon Mac or Linux x64 with glibc 2.34+. [Download the package](https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0) or run a live example without a global installation.
 
 ```sh
-npm install -g https://github.com/Longbao521/pagereflex/releases/download/v0.1.0-dev.4/pagereflex.tgz
+npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz demo ruby
+npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz demo go
+```
+
+Each command visits one public documentation site in three separate MCP sessions. The demo teaches the path, verifies reuse, then repeats the task with memory disabled. Temporary memory is removed on exit. The plain `demo` uses three local sites instead. If Chromium is missing, the first run can download it. To keep the CLI installed, run the commands below.
+
+```sh
+npm install -g https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz
 pagereflex doctor
 pagereflex demo
 ```
-
-The demo listens on loopback only and discards its temporary navigation memory on exit.
 
 ## A first visit and a return visit
 
@@ -49,7 +54,7 @@ The CLI equivalent is `pagereflex browse URL [--goal HEADING] [--input VALUE]`. 
 
 Ordinary actions can teach a path to a newly visible, unique heading. When there is no primary heading the document title can also provide the destination. Use the exact observed heading or title as the goal. Without a goal, the browser only suggests familiar controls. The agent still chooses where to go.
 
-Navigation supports same-origin guest links, native disclosures, declared panels and tabs, simple text searches and single-select filters. A control must still be uniquely identifiable, enabled and bound to its expected destination or form. For instance, a renamed destination behind the same label stops replay. A plain script button without a verifiable read-only transition may be operated explicitly but will not be replayed. Pages inside frames, canvas-only controls and arbitrary multi-field forms are outside this preview.
+Navigation supports same-origin guest links, native disclosures, declared panels and tabs, simple text searches and single-select filters. A control must still be uniquely identifiable, enabled and bound to its expected destination or form. For instance, a renamed destination behind the same label stops replay. A plain script button without a verifiable read-only transition may be operated explicitly but will not be replayed. Pages inside frames, canvas-only controls and arbitrary multi-field forms are currently unsupported.
 
 A path contains up to 12 steps and one fill or selection. The agent supplies any input again. When two different values have followed the same verified method to headings matching those values, a new value can be used as both `goal` and `input`. A repeated visit to the same object adds no independent evidence. The runtime does not infer arbitrary string substitutions. The [search test](../tests/standalone/journey.test.js) demonstrates this across MCP processes.
 

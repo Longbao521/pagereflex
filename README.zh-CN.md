@@ -1,35 +1,51 @@
 # PageReflex · 识途
 
-[English](README.md) · **简体中文** · [一键体验](#快速开始) · [四组实测](#复访对比) · [MCP 接入](#接入主-agent) · [提交测试站点](https://github.com/Longbao521/pagereflex/issues/new?template=public-site.yml)
+[English](README.md) · **简体中文** · [免安装看实测](https://longbao521.github.io/pagereflex/zh/) · [MCP 接入](#接入主-agent) · [四组对比](#复访对比)
 
-**让浏览器 Agent 记住怎么走，每次都去网页上读新内容。** 识途通过 CLI 或 MCP 学习已验证的浏览步骤，保存在本机。下次换个版本号或关键词，它可以重新匹配当前页面的控件，逐步核验结果。
-
-在六个网站的对照实验里，四组共用读取脚本，Browser Use 和 agent-browser 两个基线组每题都请 Codex 规划。**给同一个 agent-browser 接上识途后，18 次复访的规划调用从 18 次降到 3 次，仍然答对 18/18。** [查看实验条件和 96 条记录](docs/results/revisit/README.md)
-
-[![六站复访对比、真实 CLI 输出回放与独立 Ruby 跨站示例](docs/assets/pagereflex.zh-CN.gif)](docs/results/revisit/README.md)
+**让浏览器 Agent 记住怎么走，每次都打开网页读新内容。** 识途通过 CLI 或 MCP 在本机记录核验过的浏览步骤。
 
 ## 快速开始
 
-Node.js 22.13+（推荐 24）和 npm · macOS Apple Silicon / Linux x64 · [下载预览版](https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0-dev.4) · Apache-2.0
+用一条命令访问 Ruby 官网，无需全局安装或模型密钥。
 
 ```sh
-npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0-dev.4/pagereflex.tgz demo
+npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz demo ruby
 ```
 
-演示在本机启动三个小型文档站，无需模型密钥。看 `Live visit #1` 变成 `Live visit #2`，确认再次读取了网页。最后一个站点首次访问就能看到 `layer: shared`。演示结束后自动清理临时记忆，不动日常记录。优先使用已安装的 Chrome 或 Chromium，缺少时首次运行会下载 Chromium。
+第一次从 Ruby 首页点进 Docs，再打开 [To Ruby From Python](https://www.ruby-lang.org/en/documentation/ruby-from-other-languages/to-ruby-from-python/)。复访时，**一次 MCP 工具调用**就能走完这两步、核对目的地并重新读取网页。
+
+| 真实网站 | 首次学习 | 开启记忆复访 | 关闭记忆对照 |
+|---|---:|---:|---:|
+| Ruby · Docs → To Ruby From Python | 3 次 | **1 次** | 3 次 |
+| Go · Writing Web Applications | 2 次 | **1 次** | 2 次 |
+
+三轮都用同一入口和准确标题，分别启动新的 MCP 进程和浏览器。没有匹配路径时，演示按预设的链接名点击。每轮都会核对最终网址和标题，结束后清除临时记忆。表中统计 MCP 工具调用次数。[查看逐步记录](docs/results/mcp-revisit.json)
+
+Node.js 22.13+（推荐 24）和 npm · Apple Silicon Mac 或 Linux x64（glibc 2.34+）· [下载安装包](https://github.com/Longbao521/pagereflex/releases/tag/v0.1.0) · Apache-2.0
 
 <details>
-<summary>安装 CLI 或从源码试用</summary>
+<summary>试用 Go 官网、运行本地演示或安装 CLI</summary>
 
 ```sh
-npm install -g https://github.com/Longbao521/pagereflex/releases/download/v0.1.0-dev.4/pagereflex.tgz
-pagereflex doctor
-pagereflex demo
+npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz demo go
+npx --yes https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz demo
 ```
 
-在源码目录运行 `npm ci --ignore-scripts` 和 `npm run demo` 即可体验，无需先编译 Rust。预览包从 GitHub Releases 下载，尚未发布到 npm 注册表。
+不带站点名的 `demo` 会启动三个本地文档站。可以看到复访时出现 `Live visit #2`，首次访问第三个站点出现 `layer: shared`。公网不通或站点改版时也可以用这个模式。所有演示优先使用已安装的 Chrome 或 Chromium，缺少时首次会下载 Chromium。
+
+```sh
+npm install -g https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz
+pagereflex doctor
+pagereflex demo ruby
+```
+
+在源码目录执行 `npm ci --ignore-scripts` 和 `npm run demo` 可直接运行本地演示。从源码运行真实网站演示或 MCP 需要先构建 Rust 核心。
 
 </details>
+
+**与 Browser Use 和 agent-browser 的对比。** 此前的六站实验中，两组基线每题都请求规划。同一个 agent-browser 接入识途后，18 次复访的规划调用从 18 次降至 3 次，两组都答对 18/18。[实验条件与 96 条记录](docs/results/revisit/README.md) · [为什么有三次没能复用](https://longbao521.github.io/pagereflex/zh/#mdn)
+
+[![六站对比、本机演示与独立的 Ruby 跨站实验](docs/assets/pagereflex.zh-CN.gif)](https://longbao521.github.io/pagereflex/zh/)
 
 ## 复访对比
 
@@ -113,18 +129,26 @@ pagereflex read http://127.0.0.1:4173/ --goal Installation
 
 ### 接入主 Agent
 
-主 Agent 可以直接使用 CLI，也可以注册下面的本地 MCP 服务。把示例地址换成授权访问的站点。每多授权一个站点，就增加一组 `--allow-origin` 和站点地址。
+支持 `mcpServers` 的客户端可直接注册下面的 stdio 服务。示例只授权 `https://go.dev`。每多授权一个网站，就增加一组 `--allow-origin` 和来源地址。
 
 ```json
 {
   "mcpServers": {
     "pagereflex": {
-      "command": "pagereflex",
-      "args": ["mcp", "--allow-origin", "http://127.0.0.1:4173"]
+      "command": "npx",
+      "args": [
+        "--yes",
+        "https://github.com/Longbao521/pagereflex/releases/download/v0.1.0/pagereflex.tgz",
+        "mcp",
+        "--allow-origin",
+        "https://go.dev"
+      ]
     }
   }
 }
 ```
+
+可让 Agent 从 `https://go.dev/doc/` 查找标题为 `Writing Web Applications` 的页面。第一次未命中时点击同名链接，在新会话重复请求并查看 `reused`。这份记忆与演示相互隔离。
 
 - **探索。** `pagereflex_open` 返回会话、页面正文与控件。`pagereflex_act` 使用同一会话点击、填写、选择、按回车、查看页面或关闭会话。
 - **再访。** 从相同入口打开，传入已知标题作为 `goal`。不传目标时，主 Agent 可以参考下一步提示，自行决定去哪。
